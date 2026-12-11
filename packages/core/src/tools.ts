@@ -61,6 +61,7 @@ const modelTools = {
 
 /** Actions only a card button can trigger. Never offered to the model. */
 const cardActions = {
+  get_change: { input: z.object({ changeId: recordId }) },
   confirm_requirement: { input: z.object({ changeId: recordId, requirementId: recordId }) },
   decide_change: { input: z.object({ changeId: recordId, decision: z.enum(['approve', 'reject']) }) },
 } as const;
@@ -177,6 +178,13 @@ export async function runCardAction(deps: ToolDeps, caller: Caller, name: string
   const who = await resolveCaller(deps.repo, caller);
 
   switch (name as CardActionName) {
+    case 'get_change': {
+      const a = parse(cardActions.get_change.input, args);
+      const change = await deps.repo.getChangeRequest(a.changeId);
+      if (!change) throw new ToolInputError(`No change ${a.changeId}.`);
+      assertRead(who, change.projectId);
+      return change;
+    }
     case 'confirm_requirement': {
       const a = parse(cardActions.confirm_requirement.input, args);
       const change = await deps.repo.getChangeRequest(a.changeId);
