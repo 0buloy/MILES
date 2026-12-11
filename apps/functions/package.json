@@ -1,0 +1,9 @@
+{
+  "name": "@miles/functions",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/functions/*.js",
+  "scripts": { "build": "tsc -p tsconfig.json", "typecheck": "tsc -p tsconfig.json --noEmit" },
+  "dependencies": { "@miles/core": "*", "@azure/functions": "^4.17.1" }
+}

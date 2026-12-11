@@ -1,3 +1,9 @@
 node_modules/
 out/
 *.mp4
+dist/
+.env
+.env.*
+local.settings.json
+.azure/
+*.tsbuildinfo

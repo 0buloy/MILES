@@ -1,0 +1,95 @@
+import { EXPLAIN_INSTRUCTIONS, MILES_INSTRUCTIONS, quoteUntrusted } from './instructions.js';
+import type { ModelClient, ModelInput } from './llm.js';
+import { AccessDeniedError } from './roles.js';
+import { modelToolSpecs, ToolInputError } from './tools.js';
+import type { Caller, ChangeRequest } from './types.js';
+
+/** Executes tools on behalf of a caller: in process (tests, local) or through Azure Functions. */
+export interface ToolExecutor {
+  executeTool(caller: Caller, name: string, args: unknown): Promise<unknown>;
+  executeAction(caller: Caller, name: string, args: unknown): Promise<ChangeRequest>;
+}
+
+export interface AgentResult {
+  text: string;
+  responseId: string;
+  /** Changes opened in this turn; the bot sends a confirmation card for each. */
+  proposedChangeIds: string[];
+  toolCalls: Array<{ name: string; ok: boolean }>;
+}
+
+export const MAX_TOOL_ROUNDS = 8;
+
+function errorMessage(err: unknown): string {
+  if (err instanceof AccessDeniedError || err instanceof ToolInputError) return err.message;
+  return 'The tool failed. Tell the person something went wrong and to try again later.';
+}
+
+/**
+ * One user turn: the model may call tools, the executor runs each call as the
+ * caller from Microsoft Teams, results go back as data, until the model answers.
+ */
+export async function runAgentTurn(opts: {
+  model: ModelClient;
+  executor: ToolExecutor;
+  caller: Caller;
+  userText: string;
+  previousResponseId?: string;
+}): Promise<AgentResult> {
+  const tools = modelToolSpecs();
+  const proposedChangeIds: string[] = [];
+  const toolCalls: AgentResult['toolCalls'] = [];
+  let input: ModelInput[] = [{ role: 'user', content: opts.userText }];
+  let previousResponseId = opts.previousResponseId;
+
+  for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+    const turn = await opts.model.respond({ instructions: MILES_INSTRUCTIONS, input, tools, previousResponseId });
+    previousResponseId = turn.responseId;
+    if (turn.calls.length === 0) {
+      return { text: turn.text, responseId: turn.responseId, proposedChangeIds, toolCalls };
+    }
+    input = [];
+    for (const call of turn.calls) {
+      let output: unknown;
+      try {
+        const args: unknown = call.arguments ? JSON.parse(call.arguments) : {};
+        output = await opts.executor.executeTool(opts.caller, call.name, args);
+        toolCalls.push({ name: call.name, ok: true });
+        if (call.name === 'propose_change' && output && typeof output === 'object' && 'changeId' in output) {
+          proposedChangeIds.push(String((output as { changeId: unknown }).changeId));
+        }
+      } catch (err) {
+        output = { error: err instanceof SyntaxError ? 'Arguments were not valid JSON.' : errorMessage(err) };
+        toolCalls.push({ name: call.name, ok: false });
+      }
+      input.push({ type: 'function_call_output', callId: call.callId, output: JSON.stringify(output) });
+    }
+  }
+  return {
+    text: 'Sorry, I could not finish working that out. Please try asking in a simpler way.',
+    responseId: previousResponseId ?? '',
+    proposedChangeIds,
+    toolCalls,
+  };
+}
+
+/** Explains a confirmed change from its stored trace. No tools: the data is fixed. */
+export async function explainImpact(model: ModelClient, change: ChangeRequest, requirementTitle: string): Promise<string> {
+  const data = {
+    change: { id: change.id, title: change.title, requirement: { id: change.requirementId, title: requirementTitle } },
+    affected: (change.impact ?? []).map((r) => ({
+      id: r.record.id,
+      kind: r.record.kind,
+      title: r.record.title,
+      source: r.record.source,
+      reachedFrom: r.parentId,
+      via: r.viaLink,
+    })),
+  };
+  const turn = await model.respond({
+    instructions: EXPLAIN_INSTRUCTIONS,
+    input: [{ role: 'user', content: `${quoteUntrusted('customer_text', change.sourceText)}\n\nImpact data:\n${JSON.stringify(data, null, 2)}` }],
+    tools: [],
+  });
+  return turn.text;
+}
