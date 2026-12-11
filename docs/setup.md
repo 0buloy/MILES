@@ -1,5 +1,7 @@
 # Setting up Miles (milestone 1)
 
+> Paused mid-deployment: see [resume.md](resume.md) for the current state and next steps.
+
 Milestone 1 is the **change-impact** feature end to end in Microsoft Teams, on synthetic Phoenix and Unicorn data.
 
 ## What runs where

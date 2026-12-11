@@ -67,6 +67,7 @@ Maya, a project manager at Contoso, runs two projects, Phoenix and Unicorn. Arju
 | --- | --- |
 | [`MILES_HANDOFF.md`](MILES_HANDOFF.md) | Handoff note: decisions, rules, status and next steps. Read this first. |
 | [`docs/setup.md`](docs/setup.md) | How to set up and deploy milestone 1, with the cost table |
+| [`docs/resume.md`](docs/resume.md) | Where the build was paused and what to do next |
 | [`packages/core/`](packages/core/) | Project memory, impact trace, role-checked tools, agent loop, Teams cards |
 | [`apps/bot/`](apps/bot/) | Microsoft Teams bot (Microsoft 365 Agents SDK) |
 | [`apps/functions/`](apps/functions/) | Miles tools on Azure Functions, plus admin setup endpoints |
@@ -85,7 +86,7 @@ The concept brief (PDF and DOCX), the video and its captions are kept in the han
 
 Milestone 1, change-impact analysis, is in progress:
 - **Built and tested locally:** all code; `npm test` covers the trace, role checks, approval gating, prompt-injection cases and the bot endpoint.
-- **Not yet deployed:** nothing runs on Azure yet; see [docs/setup.md](docs/setup.md).
+- **Deployed and paused:** Azure resources and the demo tenant are set up; the apps are stopped until work resumes. See [docs/resume.md](docs/resume.md) for what is left.
 - **Model:** currently the OpenAI API. Setting `MODEL_PROVIDER=azure` points the same code at a Microsoft Foundry deployment.
 
 ```bash
