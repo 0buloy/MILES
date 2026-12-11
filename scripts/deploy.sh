@@ -5,7 +5,8 @@
 # Usage:
 #   RG=miles-rg LOCATION=southeastasia BOT_APP_ID=<guid> M365_TENANT_ID=<guid> scripts/deploy.sh
 # Optional: BOT_LOCATION=eastasia (bot host region, where the subscription has free App Service quota),
-#           BOT_PLAN_SKU=B1 (if no region has F1 quota).
+#           BOT_PLAN_SKU=B1 (if no region has F1 quota),
+#           SQL_LOCATION=eastasia (if LOCATION is not accepting new Azure SQL servers).
 #
 # Secrets are never printed. Keys created by Azure go straight into Key Vault.
 # Before Miles can answer, add two Key Vault secrets in the Azure portal (see docs/setup.md):
@@ -24,7 +25,7 @@ step "Provision infrastructure (infra/main.bicep)"
 DEPLOYER=$(az ad signed-in-user show --query id -o tsv)
 OUT=$(az deployment group create -g "$RG" -n miles -f infra/main.bicep \
   -p botAppId="$BOT_APP_ID" m365TenantId="$M365_TENANT_ID" deployerObjectId="$DEPLOYER" \
-  ${BOT_LOCATION:+botLocation="$BOT_LOCATION"} ${BOT_PLAN_SKU:+botPlanSku="$BOT_PLAN_SKU"} \
+  ${BOT_LOCATION:+botLocation="$BOT_LOCATION"} ${BOT_PLAN_SKU:+botPlanSku="$BOT_PLAN_SKU"} ${SQL_LOCATION:+sqlLocation="$SQL_LOCATION"} \
   --query properties.outputs -o json)
 out() { jq -r ".$1.value" <<<"$OUT"; }
 BOT_APP=$(out botAppName); TOOLS_APP=$(out toolsAppName); TOOLS_URL=$(out toolsUrl); KV=$(out keyVaultName)

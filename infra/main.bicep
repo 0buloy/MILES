@@ -37,13 +37,17 @@ param botPlanSku string = 'F1'
 @description('Region for the bot host only. Defaults to location; set it where the subscription has App Service quota for botPlanSku.')
 param botLocation string = location
 
+@description('Region for Azure SQL only. Defaults to location; set it when a region is not accepting new SQL servers.')
+param sqlLocation string = location
+
 var suffix = take(uniqueString(resourceGroup().id), 6)
 var names = {
   logs: '${prefix}-logs-${suffix}'
   insights: '${prefix}-ai-${suffix}'
   storage: toLower(take('${prefix}st${suffix}', 24))
   vault: '${prefix}-kv-${suffix}'
-  sql: '${prefix}-sql-${suffix}'
+  // A SQL server in another region gets its own name: a failed create can keep the name reserved in the first region.
+  sql: sqlLocation == location ? '${prefix}-sql-${suffix}' : '${prefix}-sql-${suffix}-${sqlLocation}'
   db: 'miles'
   search: '${prefix}-search-${suffix}'
   botPlan: '${prefix}-botplan-${suffix}'
@@ -195,7 +199,7 @@ resource funcApp 'Microsoft.Web/sites@2024-04-01' = {
 // ---------- Azure SQL Database (free offer). The tools app's identity is the Entra admin; no SQL passwords. ----------
 resource sqlServer 'Microsoft.Sql/servers@2023-08-01-preview' = {
   name: names.sql
-  location: location
+  location: sqlLocation
   tags: tags
   properties: {
     minimalTlsVersion: '1.2'
@@ -220,7 +224,7 @@ resource sqlAllowAzure 'Microsoft.Sql/servers/firewallRules@2023-08-01-preview' 
 resource sqlDb 'Microsoft.Sql/servers/databases@2023-08-01-preview' = {
   parent: sqlServer
   name: names.db
-  location: location
+  location: sqlLocation
   tags: tags
   sku: { name: 'GP_S_Gen5_2', tier: 'GeneralPurpose', family: 'Gen5', capacity: 2 }
   properties: {
