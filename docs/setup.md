@@ -20,12 +20,9 @@ These are estimates for demo use. `infra/budget.bicep` adds email alerts at abou
 ## Order of steps
 
 ### 1. Microsoft Entra app registration (Microsoft 365 demo tenant)
-One app registration is both the bot's identity and the Microsoft Graph identity for Planner writes.
-- Name **Miles**, single tenant.
-- Add a client secret. Do not paste it anywhere except Key Vault (step 3).
-- Microsoft Graph **application** permission: `Tasks.ReadWrite.All`, then grant admin consent.
-  (`Sites.Selected` is added later, when Miles reads project SharePoint libraries.)
-- Note the **Application (client) ID** and the **Directory (tenant) ID**.
+One app registration is the bot's identity, the Microsoft Graph identity for Planner writes and, for a few minutes, the identity that sets up the demo tenant.
+Follow [tenant-setup.md](tenant-setup.md) steps 1–2: register **Miles** (single tenant), add the Microsoft Graph application permissions and grant admin consent.
+Note the **Application (client) ID** and the **Directory (tenant) ID**.
 
 If the Azure subscription is in a different tenant from the Microsoft 365 demo tenant, that is fine: the Azure Bot resource is single-tenant and points at this app and tenant.
 
@@ -44,23 +41,26 @@ az deployment sub create -l <region> -f infra/budget.bicep -p contactEmail=<your
 ### 3. Two secrets, added by you in the Azure portal
 Key Vault `miles-kv-…` → **Secrets** → **Generate/Import**:
 - `openai-api-key`: your OpenAI API key
-- `bot-client-secret`: the client secret from step 1
+- `bot-client-secret`: a client secret of the Miles app registration
 
 Then re-run `scripts/deploy.sh` once, so it indexes the knowledge documents.
 
-### 4. Microsoft Teams (demo tenant)
-- Teams admin center → **Teams apps → Setup policies**: allow uploading custom apps.
-- Choose demo users to play **Maya** (PM), **Lena** (deputy), **Arjun** (member) and **Sam** (PMO).
-- Create teams **Phoenix** and **Unicorn**, each with a Planner plan (Phoenix: Maya, Lena, Arjun; Unicorn: Maya, Arjun).
-- Upload `out/miles-teams-app.zip` (Apps → Manage your apps → Upload an app) and add Miles to both teams.
-
-### 5. Link people and plans to project memory
+### 4. Demo tenant: users, teams, plans
+With the Functions app's master key (`az functionapp keys list`, never printed or committed):
 ```bash
-curl -X POST "$TOOLS_URL/api/setup/apply" -H "x-functions-key: <master key>" -H "Content-Type: application/json" -d '{
-  "identities": { "maya": "<object id>", "lena": "<object id>", "arjun": "<object id>", "sam": "<object id>" },
-  "projects": { "PHX": { "groupId": "<group id>", "plannerPlanId": "<plan id>" }, "UNI": { "groupId": "<group id>", "plannerPlanId": "<plan id>" } }
-}'
+curl -X POST "$TOOLS_URL/api/setup/tenant" -H "x-functions-key: $MASTER"
 ```
+This creates Maya, Lena, Arjun and Sam, licenses them for Microsoft Teams, creates the Phoenix and Unicorn teams with a Planner plan each, and records the IDs in Azure SQL. If the result lists `pending` steps, run it again a few minutes later.
+
+### 5. Microsoft Teams app
+- Upload `out/miles-teams-app.zip` in the Teams admin center (Teams apps → Manage apps → Upload new app).
+- Add Miles to both teams:
+```bash
+curl -X POST "$TOOLS_URL/api/setup/install-app" -H "x-functions-key: $MASTER"
+```
+- Reset the demo users' passwords and remove the temporary permissions ([tenant-setup.md](tenant-setup.md) step 5).
+
+`setup/apply` still exists to link existing users and teams by hand instead (body: `identities` alias → object ID, `projects` ID → `groupId`/`plannerPlanId`).
 
 ## Try it
 As Maya, in a chat with Miles:

@@ -268,3 +268,30 @@ export async function applySetup(
     await pool.close();
   }
 }
+
+/** Records demo tenant IDs in Azure SQL as soon as tenant setup learns them. */
+export class SqlSetupStore {
+  constructor(private readonly config: sql.config) {}
+
+  async loadProjects(): Promise<Record<string, { groupId: string | null; plannerPlanId: string | null }>> {
+    const pool = await new sql.ConnectionPool(this.config).connect();
+    try {
+      const r = await pool.request().query<{ Id: string; GroupId: string | null; PlannerPlanId: string | null }>(
+        'SELECT Id, GroupId, PlannerPlanId FROM Project',
+      );
+      return Object.fromEntries(r.recordset.map((p) => [p.Id, { groupId: p.GroupId, plannerPlanId: p.PlannerPlanId }]));
+    } finally {
+      await pool.close();
+    }
+  }
+
+  async saveIdentity(alias: string, objectId: string): Promise<void> {
+    await applySetup(this.config, { identities: { [alias]: objectId } });
+  }
+
+  async saveProject(projectId: string, state: { groupId?: string | null; plannerPlanId?: string | null }): Promise<void> {
+    await applySetup(this.config, {
+      projects: { [projectId]: { groupId: state.groupId ?? undefined, plannerPlanId: state.plannerPlanId ?? undefined } },
+    });
+  }
+}

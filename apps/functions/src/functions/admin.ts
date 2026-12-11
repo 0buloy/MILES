@@ -2,7 +2,22 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { app, type HttpRequest, type HttpResponseInit } from '@azure/functions';
 import { ClientSecretCredential } from '@azure/identity';
-import { applySetup, createOpenAIClient, GraphPlannerClient, indexKnowledge, loadKnowledgeDir, migrateDatabase, modelConfigFromEnv, OpenAIEmbedder, sqlConfig } from '@miles/core';
+import {
+  applySetup,
+  createOpenAIClient,
+  GraphClient,
+  GraphPlannerClient,
+  indexKnowledge,
+  installMilesApp,
+  loadKnowledgeDir,
+  migrateDatabase,
+  modelConfigFromEnv,
+  OpenAIEmbedder,
+  type SeedData,
+  setupTenant,
+  SqlSetupStore,
+  sqlConfig,
+} from '@miles/core';
 import { z } from 'zod';
 
 /**
@@ -15,6 +30,13 @@ const cfg = () => {
   if (!SQL_SERVER || !SQL_DATABASE) throw new Error('SQL_SERVER and SQL_DATABASE must be set.');
   return sqlConfig(SQL_SERVER, SQL_DATABASE);
 };
+
+/** Microsoft Graph as the Miles app (client secret from Key Vault, via an app setting reference). */
+function graphClient(): GraphClient {
+  const { GRAPH_TENANT_ID, GRAPH_CLIENT_ID, GRAPH_CLIENT_SECRET } = process.env;
+  if (!GRAPH_TENANT_ID || !GRAPH_CLIENT_ID || !GRAPH_CLIENT_SECRET) throw new Error('Microsoft Graph settings are missing (is bot-client-secret in Key Vault?).');
+  return new GraphClient(new ClientSecretCredential(GRAPH_TENANT_ID, GRAPH_CLIENT_ID, GRAPH_CLIENT_SECRET));
+}
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 const setupBody = z.object({
@@ -50,9 +72,7 @@ app.http('adminSetup', {
       const projects = parsed.data.projects ?? {};
       const missing = Object.values(projects).some((p) => p.groupId && !p.plannerPlanId);
       if (missing) {
-        const { GRAPH_TENANT_ID, GRAPH_CLIENT_ID, GRAPH_CLIENT_SECRET } = process.env;
-        if (!GRAPH_TENANT_ID || !GRAPH_CLIENT_ID || !GRAPH_CLIENT_SECRET) throw new Error('Microsoft Graph settings are missing.');
-        const graph = new GraphPlannerClient(new ClientSecretCredential(GRAPH_TENANT_ID, GRAPH_CLIENT_ID, GRAPH_CLIENT_SECRET));
+        const graph = new GraphPlannerClient(graphClient());
         for (const p of Object.values(projects)) {
           if (p.groupId && !p.plannerPlanId) {
             const plan = await graph.findPlanForGroup(p.groupId);
@@ -82,5 +102,33 @@ app.http('adminIndex', {
         embedder: new OpenAIEmbedder(createOpenAIClient(model), model.embeddingModel),
         chunks: loadKnowledgeDir(resolve('knowledge')),
       });
+    }),
+});
+
+/** Demo tenant: users, licences, teams and Planner plans (see packages/core/src/tenantSetup.ts). Safe to run again. */
+app.http('adminTenant', {
+  methods: ['POST'],
+  authLevel: 'admin',
+  route: 'setup/tenant',
+  handler: () =>
+    guard(() => {
+      const seed = JSON.parse(readFileSync(resolve('db/seed/phoenix-unicorn.json'), 'utf8')) as SeedData;
+      return setupTenant(graphClient(), new SqlSetupStore(cfg()), seed);
+    }),
+});
+
+/** Installs the uploaded Miles Teams app into each project's team. */
+app.http('adminInstallApp', {
+  methods: ['POST'],
+  authLevel: 'admin',
+  route: 'setup/install-app',
+  handler: () =>
+    guard(async () => {
+      const botAppId = process.env.GRAPH_CLIENT_ID;
+      if (!botAppId) throw new Error('GRAPH_CLIENT_ID must be set.');
+      const projects = await new SqlSetupStore(cfg()).loadProjects();
+      const groupIds = Object.fromEntries(Object.entries(projects).flatMap(([k, v]) => (v.groupId ? [[k, v.groupId]] : [])));
+      if (Object.keys(groupIds).length === 0) throw new Error('No teams recorded yet. Run setup/tenant first.');
+      return installMilesApp(graphClient(), botAppId, groupIds);
     }),
 });
