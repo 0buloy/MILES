@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { ClientSecretCredential } from '@azure/identity';
 import { AzureKnowledgeSearch, loadKnowledgeDir, MemoryKnowledgeSearch, type KnowledgeSearch } from './knowledge.js';
 import { createOpenAIClient, OpenAIEmbedder, OpenAIModelClient, type ModelClient, type ModelConfig } from './llm.js';
@@ -42,8 +43,9 @@ export function modelFromEnv(env: Env = process.env): ModelClient {
 export async function toolDepsFromEnv(env: Env = process.env): Promise<ToolDeps> {
   const mode = env.MILES_DATA ?? 'memory';
   if (mode === 'memory') {
-    const seedPath = env.MILES_SEED ?? new URL('../../../db/seed/phoenix-unicorn.json', import.meta.url).pathname;
-    const knowledgeDir = env.MILES_KNOWLEDGE ?? new URL('../../../knowledge', import.meta.url).pathname;
+    // Relative to the working directory: the repo root locally, the app folder in Azure (bundles copy both in).
+    const seedPath = resolve(env.MILES_SEED ?? 'db/seed/phoenix-unicorn.json');
+    const knowledgeDir = resolve(env.MILES_KNOWLEDGE ?? 'knowledge');
     const seed = JSON.parse(readFileSync(seedPath, 'utf8')) as SeedData;
     const identities = env.MILES_IDENTITIES ? (JSON.parse(env.MILES_IDENTITIES) as Record<string, string>) : {};
     return {

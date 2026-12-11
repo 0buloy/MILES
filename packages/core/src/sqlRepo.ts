@@ -210,3 +210,61 @@ export class SqlRepository implements MilesRepository {
     return toChange(r.recordset[0]);
   }
 }
+
+/** Splits a T-SQL script on `GO` lines, as sqlcmd does. */
+export function splitBatches(script: string): string[] {
+  return script.split(/^\s*GO\s*$/im).map((b) => b.trim()).filter(Boolean);
+}
+
+/**
+ * Creates the schema if it is missing and loads the seed if the database is empty.
+ * Safe to run more than once. Returns what it did.
+ */
+export async function migrateDatabase(config: sql.config, schemaSql: string, seedSql: string): Promise<{ schema: boolean; seed: boolean }> {
+  const pool = await new sql.ConnectionPool(config).connect();
+  try {
+    const exists = (await pool.request().query<{ id: number | null }>("SELECT OBJECT_ID(N'dbo.Project') AS id")).recordset[0]?.id;
+    if (!exists) for (const batch of splitBatches(schemaSql)) await pool.request().batch(batch);
+    const count = (await pool.request().query<{ n: number }>('SELECT COUNT(*) AS n FROM Project')).recordset[0]?.n ?? 0;
+    if (count === 0) {
+      const tx = new sql.Transaction(pool);
+      await tx.begin();
+      try {
+        for (const batch of splitBatches(seedSql)) await new sql.Request(tx).batch(batch);
+        await tx.commit();
+      } catch (err) {
+        await tx.rollback();
+        throw err;
+      }
+    }
+    return { schema: !exists, seed: count === 0 };
+  } finally {
+    await pool.close();
+  }
+}
+
+/** Links demo users to their Microsoft Entra object IDs and projects to their Microsoft 365 group and Planner plan. */
+export async function applySetup(
+  config: sql.config,
+  setup: { identities?: Record<string, string>; projects?: Record<string, { groupId?: string; plannerPlanId?: string }> },
+): Promise<{ users: number; projects: number }> {
+  const pool = await new sql.ConnectionPool(config).connect();
+  try {
+    let users = 0;
+    let projects = 0;
+    for (const [alias, oid] of Object.entries(setup.identities ?? {})) {
+      const r = await pool.request().input('alias', sql.NVarChar(64), alias).input('oid', sql.NVarChar(64), oid)
+        .query('UPDATE AppUser SET AadObjectId = @oid WHERE Alias = @alias');
+      users += r.rowsAffected[0] ?? 0;
+    }
+    for (const [id, p] of Object.entries(setup.projects ?? {})) {
+      const r = await pool.request().input('id', sql.NVarChar(32), id)
+        .input('g', sql.NVarChar(64), p.groupId ?? null).input('pl', sql.NVarChar(64), p.plannerPlanId ?? null)
+        .query('UPDATE Project SET GroupId = COALESCE(@g, GroupId), PlannerPlanId = COALESCE(@pl, PlannerPlanId) WHERE Id = @id');
+      projects += r.rowsAffected[0] ?? 0;
+    }
+    return { users, projects };
+  } finally {
+    await pool.close();
+  }
+}
