@@ -41,8 +41,13 @@ step "Deploy tools (Azure Functions)"
 az functionapp deployment source config-zip -g "$RG" -n "$TOOLS_APP" --src out/functions.zip -o none
 
 step "Key for the bot to call the tools (stored in Key Vault, not shown)"
-az keyvault secret set --vault-name "$KV" -n tools-key -o none \
-  --value "$(az functionapp keys set -g "$RG" -n "$TOOLS_APP" --key-type functionKeys --key-name bot --query value -o tsv)"
+# Newer Azure CLI versions redact generated keys, so the key is generated here and set in both places.
+if ! az keyvault secret show --vault-name "$KV" -n tools-key --query id -o none 2>/dev/null; then
+  TOOLS_KEY=$(openssl rand -base64 48 | tr -d '\n/+=')
+  az functionapp keys set -g "$RG" -n "$TOOLS_APP" --key-type functionKeys --key-name bot --key-value "$TOOLS_KEY" -o none
+  az keyvault secret set --vault-name "$KV" -n tools-key --value "$TOOLS_KEY" -o none
+  unset TOOLS_KEY
+fi
 
 step "Deploy bot (App Service)"
 az webapp deploy -g "$RG" -n "$BOT_APP" --src-path out/bot.zip --type zip -o none
