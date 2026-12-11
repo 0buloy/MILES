@@ -30,6 +30,13 @@ param embeddingModel string = 'text-embedding-3-small'
 @allowed(['free', 'basic'])
 param searchSku string = 'free'
 
+@description('App Service plan SKU for the bot host. F1 is free; B1 costs about $13/month. Some subscriptions have no F1 quota.')
+@allowed(['F1', 'B1'])
+param botPlanSku string = 'F1'
+
+@description('Region for the bot host only. Defaults to location; set it where the subscription has App Service quota for botPlanSku.')
+param botLocation string = location
+
 var suffix = take(uniqueString(resourceGroup().id), 6)
 var names = {
   logs: '${prefix}-logs-${suffix}'
@@ -228,16 +235,16 @@ resource sqlDb 'Microsoft.Sql/servers/databases@2023-08-01-preview' = {
 // ---------- Bot host: App Service F1 (free) ----------
 resource botPlan 'Microsoft.Web/serverfarms@2024-04-01' = {
   name: names.botPlan
-  location: location
+  location: botLocation
   tags: tags
   kind: 'linux'
-  sku: { name: 'F1', tier: 'Free' }
+  sku: { name: botPlanSku, tier: botPlanSku == 'F1' ? 'Free' : 'Basic' }
   properties: { reserved: true }
 }
 
 resource botApp 'Microsoft.Web/sites@2024-04-01' = {
   name: names.botApp
-  location: location
+  location: botLocation
   tags: tags
   kind: 'app,linux'
   identity: { type: 'SystemAssigned' }

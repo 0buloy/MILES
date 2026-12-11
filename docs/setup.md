@@ -32,6 +32,7 @@ RG=miles-rg LOCATION=<region> BOT_APP_ID=<client id> M365_TENANT_ID=<tenant id> 
 ```
 Pick a region that offers the Azure SQL Database free offer and Flex Consumption (for example `southeastasia` or `eastus`).
 Only one free Azure AI Search service is allowed per subscription.
+If deployment fails with `SubscriptionIsOverQuotaForSku` for F1, add `BOT_LOCATION=<region with F1 quota>` (for example `eastasia`) to host only the bot there, or `BOT_PLAN_SKU=B1` (about $13/month).
 
 Then the budget (your email is passed here, never stored in the repo):
 ```bash
