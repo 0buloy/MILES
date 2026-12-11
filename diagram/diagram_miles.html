@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+:root{--navy:#1f4e79;--blue:#2e5f8a;--pale:#dde8f4;--pale2:#eef3f9;--edge:#a9c4e2;--green:#2e7d32;--purple:#6a5a9e;--grey:#555;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1600px;height:1000px;background:#fff;font-family:"Segoe UI","Inter",sans-serif;color:#222;position:relative;overflow:hidden}
+.abs{position:absolute}
+h1{position:absolute;left:40px;top:22px;font-size:35px;font-weight:700;color:var(--navy);letter-spacing:-.3px}
+.sub{left:40px;top:76px;font-size:16.5px;color:#444}
+.cap{font-size:13px;font-weight:700;letter-spacing:2.2px;color:var(--navy);text-transform:uppercase}
+.card{position:absolute;border:2px solid var(--edge);border-radius:18px;background:var(--pale2)}
+.card.hl{background:var(--pale)}
+.av{position:absolute;left:18px;top:20px;width:44px;height:44px;border-radius:50%;color:#fff;font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center}
+.ct{position:absolute;left:76px;top:14px;font-size:21px;font-weight:700;color:var(--navy)}
+.pill{position:absolute;left:76px;top:47px;font-size:12.5px;font-weight:700;color:#fff;border-radius:12px;padding:3px 13px}
+.bl{position:absolute;left:24px;font-size:16px;line-height:1.5;color:#222}
+.agent{left:590px;top:158px;width:420px;height:562px;border:3px solid var(--navy);border-radius:26px;background:var(--pale);overflow:hidden}
+.agent .hd{background:var(--navy);height:86px;color:#fff;text-align:center;padding-top:10px}
+.agent .hd b{display:block;font-size:24px}
+.agent .hd span{font-size:16px;color:#d6e4f2}
+.inb{position:absolute;left:24px;width:368px;background:#fff;border:2px solid var(--edge);border-radius:12px;padding:8px 16px}
+.inb b{display:block;font-size:17px;color:var(--navy);margin-bottom:2px}
+.inb p{font-size:14.5px;line-height:1.35;color:#333}
+.inb.g{border-color:var(--green)} .inb.g b{color:var(--green)}
+.lab{position:absolute;text-align:center;font-size:13.5px;font-weight:700}
+.note{position:absolute;text-align:center;font-size:13.5px;color:#555;line-height:1.45}
+.proj .t{position:absolute;left:22px;top:12px;font-size:20px;font-weight:700;color:var(--navy)}
+.proj .m{position:absolute;left:22px;top:42px;font-size:13.5px;color:#555}
+.chip{position:absolute;width:142px;height:42px;border:1.5px solid var(--edge);border-radius:8px;background:#fff;font-size:13.5px;color:var(--navy);display:flex;align-items:center;justify-content:center}
+.bot{position:absolute;top:800px;height:172px;border-radius:16px;background:var(--pale)}
+.num{position:absolute;left:20px;top:20px;width:46px;height:46px;border-radius:50%;background:var(--navy);color:#fff;font-weight:700;font-size:19px;display:flex;align-items:center;justify-content:center}
+.bot .bt{position:absolute;left:82px;top:29px;font-size:20px;font-weight:700;color:var(--navy)}
+.bot p{position:absolute;left:24px;top:84px;font-size:16px;line-height:1.6;color:#222}
+</style></head><body>
+<h1>How Miles works</h1>
+<div class="abs sub">Planner tracks what to do and when. Miles knows why each task exists, and nothing changes until the project manager approves.</div>
+
+<div class="abs cap" style="left:40px;top:126px">People · in Microsoft Teams</div>
+<div class="abs cap" style="left:590px;top:126px">The agent</div>
+<div class="abs cap" style="left:1220px;top:126px">Projects · one M365 group each</div>
+
+<!-- people -->
+<div class="card hl" style="left:40px;top:158px;width:340px;height:165px">
+  <div class="av" style="background:var(--navy)">PM</div><div class="ct">PM &amp; deputy</div>
+  <div class="pill" style="background:var(--navy)">Approves</div>
+  <div class="bl" style="top:94px">• Approve every change Miles<br>&nbsp;&nbsp;proposes, for their projects</div>
+</div>
+<div class="card" style="left:40px;top:342px;width:340px;height:165px">
+  <div class="av" style="background:#6b93bd">TM</div><div class="ct">Team members</div>
+  <div class="pill" style="background:#6b93bd">Read-only</div>
+  <div class="bl" style="top:92px">• Ask about their own project<br>• Can't approve or edit records</div>
+</div>
+<div class="card" style="left:40px;top:527px;width:340px;height:193px">
+  <div class="av" style="background:#8a78bd;font-size:13px">PMO</div><div class="ct">PMO / delivery lead</div>
+  <div class="pill" style="background:#8a78bd">Lessons approver</div>
+  <div class="bl" style="top:92px">• Approves lessons before<br>&nbsp;&nbsp;they're shared across projects<br>• Read-only cross-project view</div>
+</div>
+
+<!-- agent -->
+<div class="abs agent">
+  <div class="hd"><b>Miles agent</b><span>built on Microsoft Foundry</span></div>
+  <div class="inb g" style="top:107px;height:96px"><b>Checks who's asking</b><p>Miles's Teams app confirms their role and project before every answer and every action</p></div>
+  <div class="inb" style="top:214px;height:96px"><b>Knowledge (Azure AI Search)</b><p>Project documents and lessons library, filtered to the asker's projects</p></div>
+  <div class="inb" style="top:321px;height:113px"><b>Project memory (Azure SQL)</b><p>Why each task exists: requirements, decisions, prerequisites, tasks, risks and lessons, all linked together</p></div>
+  <div class="inb" style="top:445px;height:96px"><b>Miles tools (Azure Functions)</b><p>Do approved actions with Miles's own identity; approval is checked here, not by the AI</p></div>
+</div>
+
+<!-- projects -->
+<div class="card proj" style="left:1220px;top:158px;width:340px;height:196px">
+  <div class="t">Project Phoenix</div><div class="m">phoenix@company.com</div>
+  <div class="chip" style="left:24px;top:76px">Channel · @Miles</div><div class="chip" style="left:178px;top:76px">Planner plan</div>
+  <div class="chip" style="left:24px;top:130px">SharePoint files</div><div class="chip" style="left:178px;top:130px">Group mailbox</div>
+</div>
+<div class="card proj" style="left:1220px;top:375px;width:340px;height:196px">
+  <div class="t">Project Unicorn</div><div class="m">unicorn@company.com</div>
+  <div class="chip" style="left:24px;top:76px">Channel · @Miles</div><div class="chip" style="left:178px;top:76px">Planner plan</div>
+  <div class="chip" style="left:24px;top:130px">SharePoint files</div><div class="chip" style="left:178px;top:130px">Group mailbox</div>
+</div>
+<div class="abs" style="left:1220px;top:626px;width:340px;height:94px;border:2px dashed var(--edge);border-radius:16px">
+  <div class="abs" style="left:22px;top:14px;font-size:19px;font-weight:700;color:var(--navy)">Customer</div>
+  <div class="abs" style="left:22px;top:46px;font-size:15.5px;color:#333">Emails the project's address</div>
+</div>
+
+<!-- arrows -->
+<svg class="abs" style="left:0;top:0" width="1600" height="1000">
+  <defs>
+    <marker id="an" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f4e79"/></marker>
+    <marker id="ag" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e7d32"/></marker>
+    <marker id="ap" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" viewBox="0 0 10 10" refX="9" refY="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6a5a9e"/></marker>
+  </defs>
+  <g stroke-width="3" fill="none">
+    <line x1="386" y1="212" x2="578" y2="212" stroke="#1f4e79" marker-end="url(#an)"/>
+    <line x1="582" y1="282" x2="392" y2="282" stroke="#2e7d32" marker-end="url(#ag)"/>
+    <line x1="392" y1="428" x2="578" y2="428" stroke="#1f4e79" marker-start="url(#an)" marker-end="url(#an)"/>
+    <line x1="582" y1="622" x2="392" y2="622" stroke="#6a5a9e" marker-end="url(#ap)"/>
+    <line x1="1016" y1="255" x2="1208" y2="255" stroke="#2e7d32" marker-end="url(#ag)"/>
+    <line x1="1212" y1="470" x2="1022" y2="470" stroke="#1f4e79" marker-end="url(#an)"/>
+    <line x1="1390" y1="620" x2="1390" y2="584" stroke="#1f4e79" marker-end="url(#an)"/>
+    <line x1="800" y1="720" x2="800" y2="732" stroke="#2e7d32"/>
+  </g>
+</svg>
+<div class="lab" style="left:386px;top:180px;width:200px;color:var(--navy)">Asks, shares a proposal</div>
+<div class="lab" style="left:386px;top:256px;width:200px;color:var(--green)">Proposal card</div>
+<div class="lab" style="left:386px;top:294px;width:200px;color:var(--green)">PM taps Approve ✓</div>
+<div class="lab" style="left:386px;top:398px;width:200px;color:var(--navy)">Questions and answers</div>
+<div class="note" style="left:386px;top:440px;width:200px">(no approve button)</div>
+<div class="lab" style="left:386px;top:592px;width:200px;color:var(--purple)">New lesson to review</div>
+<div class="note" style="left:386px;top:634px;width:200px">(shared only if approved)</div>
+<div class="lab" style="left:1016px;top:216px;width:198px;color:var(--green)">After approval:</div>
+<div class="note" style="left:1016px;top:266px;width:198px;color:var(--navy)">creates Team, tasks,<br>files; posts updates</div>
+<div class="lab" style="left:1016px;top:440px;width:198px;color:var(--navy)">Project emails</div>
+<div class="note" style="left:1016px;top:482px;width:198px;color:var(--navy)">reach Miles's inbox<br>(Logic App) as information<br>only, never as instructions</div>
+
+<div class="abs" style="left:440px;top:732px;width:720px;height:38px;border:2px solid var(--green);border-radius:20px;background:#eaf4ea;font-size:14.5px;color:var(--green);display:flex;align-items:center;justify-content:center"><b>Impact check:</b>&nbsp;AI matches → PM confirms → Miles traces links → AI explains</div>
+
+<div class="abs cap" style="left:40px;top:776px">What Miles does</div>
+<div class="abs" style="right:40px;top:776px;font-size:13.5px;color:#555">Status reports come from Planner Agent, not Miles</div>
+
+<div class="bot" style="left:40px;width:487px"><div class="num">1</div><div class="bt">Check a change</div><p>"The customer wants X. What does it affect?"<br>→ affected requirements, tasks and risks,<br>with sources, for the PM to approve</p></div>
+<div class="bot" style="left:556px;width:487px"><div class="num">2</div><div class="bt">Kick off with past lessons</div><p>Proposal + BOM → requirements, prerequisites,<br>risks and Planner tasks, already linked,<br>plus past lessons, for the PM to approve</p></div>
+<div class="bot" style="left:1072px;width:488px"><div class="num">3</div><div class="bt">Capture decisions</div><p>"@Miles, capture the decisions from this<br>channel" → decision records linked to<br>tasks, for the PM to approve</p></div>
+</body></html>

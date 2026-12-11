@@ -1,0 +1,15 @@
+{
+  "title": "Miles – Intelligence behind every milestone",
+  "theme": "miles-look.json",
+  "size": "16:9",
+  "fps": 30,
+  "language": "en",
+  "voice": "af_heart",
+  "music": {
+    "style": "calm",
+    "volume": 0.35
+  },
+  "captions": "auto",
+  "watermark": false,
+  "defaults": "0.6"
+}

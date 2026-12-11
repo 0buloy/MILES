@@ -1,0 +1,9 @@
+{
+  "extends": "studio",
+  "name": "miles",
+  "ink": "#1b2a3a",
+  "accent": "blue",
+  "colors": { "blue": "#1f4e79", "teal": "#2e7d32", "green": "#2e7d32", "purple": "#6a5a9e" },
+  "transition": "fade",
+  "music": "calm"
+}
