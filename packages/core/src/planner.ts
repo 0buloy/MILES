@@ -29,6 +29,14 @@ export class GraphPlannerClient implements PlannerClient {
     return res;
   }
 
+  /** The first Planner plan owned by a Microsoft 365 group, or null. Used once during setup. */
+  async findPlanForGroup(groupId: string): Promise<string | null> {
+    if (!/^[0-9a-fA-F-]{36}$/.test(groupId)) throw new Error('groupId must be a GUID.');
+    const res = await this.request('GET', `/groups/${groupId}/planner/plans`, undefined);
+    const body = (await res.json()) as { value: Array<{ id: string }> };
+    return body.value[0]?.id ?? null;
+  }
+
   async createTask(task: NewPlannerTask): Promise<{ id: string }> {
     const created = (await (await this.request('POST', '/planner/tasks', { planId: task.planId, title: task.title })).json()) as { id: string };
     // Notes live on the task details object, which needs its ETag to update.

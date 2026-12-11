@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { app, type HttpRequest, type HttpResponseInit } from '@azure/functions';
-import { applySetup, createOpenAIClient, indexKnowledge, loadKnowledgeDir, migrateDatabase, modelConfigFromEnv, OpenAIEmbedder, sqlConfig } from '@miles/core';
+import { ClientSecretCredential } from '@azure/identity';
+import { applySetup, createOpenAIClient, GraphPlannerClient, indexKnowledge, loadKnowledgeDir, migrateDatabase, modelConfigFromEnv, OpenAIEmbedder, sqlConfig } from '@miles/core';
 import { z } from 'zod';
 
 /**
@@ -44,7 +45,24 @@ app.http('adminSetup', {
   handler: async (req: HttpRequest) => {
     const parsed = setupBody.safeParse(await req.json().catch(() => null));
     if (!parsed.success) return { status: 400, jsonBody: { ok: false, error: z.prettifyError(parsed.error) } };
-    return guard(() => applySetup(cfg(), parsed.data));
+    return guard(async () => {
+      // Fill in missing Planner plan IDs from each project's Microsoft 365 group.
+      const projects = parsed.data.projects ?? {};
+      const missing = Object.values(projects).some((p) => p.groupId && !p.plannerPlanId);
+      if (missing) {
+        const { GRAPH_TENANT_ID, GRAPH_CLIENT_ID, GRAPH_CLIENT_SECRET } = process.env;
+        if (!GRAPH_TENANT_ID || !GRAPH_CLIENT_ID || !GRAPH_CLIENT_SECRET) throw new Error('Microsoft Graph settings are missing.');
+        const graph = new GraphPlannerClient(new ClientSecretCredential(GRAPH_TENANT_ID, GRAPH_CLIENT_ID, GRAPH_CLIENT_SECRET));
+        for (const p of Object.values(projects)) {
+          if (p.groupId && !p.plannerPlanId) {
+            const plan = await graph.findPlanForGroup(p.groupId);
+            if (!plan) throw new Error(`No Planner plan found for group ${p.groupId}. Add a Planner tab to the team first.`);
+            p.plannerPlanId = plan;
+          }
+        }
+      }
+      return { ...(await applySetup(cfg(), { ...parsed.data, projects })), plans: Object.fromEntries(Object.entries(projects).map(([k, v]) => [k, v.plannerPlanId])) };
+    });
   },
 });
 
