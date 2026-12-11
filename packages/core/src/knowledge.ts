@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { AzureKeyCredential, SearchClient } from '@azure/search-documents';
+import { AzureKeyCredential, SearchClient, SearchIndexClient } from '@azure/search-documents';
 import type { KnowledgeHit } from './types.js';
 
 /** Approved lessons are indexed under this project ID and are readable by every project member. */
@@ -134,4 +134,47 @@ export class AzureKnowledgeSearch implements KnowledgeSearch {
     }
     return hits;
   }
+}
+
+/** Dimensions of text-embedding-3-small. */
+export const EMBEDDING_DIMENSIONS = 1536;
+
+/**
+ * Creates (or updates) the knowledge index and uploads every chunk with its embedding.
+ * Runs inside the Azure Functions app, so the model key never leaves Azure.
+ */
+export async function indexKnowledge(opts: {
+  endpoint: string;
+  indexName: string;
+  apiKey: string;
+  embedder: Embedder;
+  chunks: KnowledgeChunk[];
+}): Promise<{ indexed: number }> {
+  const credential = new AzureKeyCredential(opts.apiKey);
+  await new SearchIndexClient(opts.endpoint, credential).createOrUpdateIndex({
+    name: opts.indexName,
+    fields: [
+      { name: 'id', type: 'Edm.String', key: true, filterable: true },
+      { name: 'projectId', type: 'Edm.String', filterable: true, facetable: true },
+      { name: 'title', type: 'Edm.String', searchable: true },
+      { name: 'content', type: 'Edm.String', searchable: true },
+      { name: 'source', type: 'Edm.String' },
+      {
+        name: 'contentVector',
+        type: 'Collection(Edm.Single)',
+        searchable: true,
+        vectorSearchDimensions: EMBEDDING_DIMENSIONS,
+        vectorSearchProfileName: 'default',
+      },
+    ],
+    vectorSearch: {
+      algorithms: [{ name: 'hnsw', kind: 'hnsw' }],
+      profiles: [{ name: 'default', algorithmConfigurationName: 'hnsw' }],
+    },
+  });
+  const vectors = await opts.embedder.embed(opts.chunks.map((c) => `${c.title}\n${c.content}`));
+  const docs: SearchDoc[] = opts.chunks.map((c, i) => ({ ...c, contentVector: vectors[i]! }));
+  const client = new SearchClient<SearchDoc>(opts.endpoint, opts.indexName, credential);
+  if (docs.length) await client.mergeOrUploadDocuments(docs);
+  return { indexed: docs.length };
 }

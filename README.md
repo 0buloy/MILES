@@ -66,12 +66,32 @@ Maya, a project manager at Contoso, runs two projects, Phoenix and Unicorn. Arju
 | Path | What |
 | --- | --- |
 | [`MILES_HANDOFF.md`](MILES_HANDOFF.md) | Handoff note: decisions, rules, status and next steps. Read this first. |
+| [`docs/setup.md`](docs/setup.md) | How to set up and deploy milestone 1, with the cost table |
+| [`packages/core/`](packages/core/) | Project memory, impact trace, role-checked tools, agent loop, Teams cards |
+| [`apps/bot/`](apps/bot/) | Microsoft Teams bot (Microsoft 365 Agents SDK) |
+| [`apps/functions/`](apps/functions/) | Miles tools on Azure Functions, plus admin setup endpoints |
+| [`infra/`](infra/) | Bicep for all Azure resources, and a budget with alerts |
+| [`db/`](db/) | Azure SQL schema and synthetic seed (`seed/phoenix-unicorn.json` is the source) |
+| [`knowledge/`](knowledge/) | Synthetic project documents and approved lessons |
+| [`appPackage/`](appPackage/) | Microsoft Teams app manifest template and generic icons |
+| [`scripts/`](scripts/) | Bundle, deploy, Teams package, seed generation |
 | [`Miles_Blueprint_Form.md`](Miles_Blueprint_Form.md) | Paste-ready text for the portal's Architecture Blueprint step |
-| [`diagram/diagram_miles.html`](diagram/diagram_miles.html) | Source of the architecture diagram |
-| [`docs/Miles_System_Overview.png`](docs/Miles_System_Overview.png) | The diagram rendered from that source |
-| [`video-project/`](video-project/) | explainroo source for the concept video: `script.md`, `scenes.js`, `video.json`, `miles-look.json` |
+| [`diagram/diagram_miles.html`](diagram/diagram_miles.html) | Source of the architecture diagram ([rendered](docs/Miles_System_Overview.png)) |
+| [`video-project/`](video-project/) | explainroo source for the concept video |
 
 The concept brief (PDF and DOCX), the video and its captions are kept in the handoff pack, not in this repository.
+
+## Build status
+
+Milestone 1, change-impact analysis, is in progress:
+- **Built and tested locally:** all code; `npm test` covers the trace, role checks, approval gating, prompt-injection cases and the bot endpoint.
+- **Not yet deployed:** nothing runs on Azure yet; see [docs/setup.md](docs/setup.md).
+- **Model:** currently the OpenAI API. Setting `MODEL_PROVIDER=azure` points the same code at a Microsoft Foundry deployment.
+
+```bash
+npm install
+npm test
+```
 
 ## Re-render the video
 

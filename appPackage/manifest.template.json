@@ -1,0 +1,39 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.19/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.19",
+  "version": "0.1.0",
+  "id": "${BOT_APP_ID}",
+  "developer": {
+    "name": "JLKE Shellsoft Team",
+    "websiteUrl": "https://github.com/0buloy/MILES",
+    "privacyUrl": "https://github.com/0buloy/MILES#privacy",
+    "termsOfUseUrl": "https://github.com/0buloy/MILES#terms"
+  },
+  "name": { "short": "Miles", "full": "Miles – Intelligence behind every milestone" },
+  "description": {
+    "short": "Knows why each project task exists.",
+    "full": "Miles links every Planner task to the requirements, decisions, prerequisites and risks behind it. Ask what a customer's change would affect; Miles traces the links, explains with sources and proposes. Nothing changes until the project manager approves. Concept build with synthetic data."
+  },
+  "icons": { "color": "color.png", "outline": "outline.png" },
+  "accentColor": "#1F4E79",
+  "bots": [
+    {
+      "botId": "${BOT_APP_ID}",
+      "scopes": ["personal", "team", "groupChat"],
+      "supportsFiles": false,
+      "isNotificationOnly": false,
+      "commandLists": [
+        {
+          "scopes": ["personal", "team", "groupChat"],
+          "commands": [
+            { "title": "What does this change affect?", "description": "Paste a customer's request; Miles traces its impact." },
+            { "title": "Why does this task exist?", "description": "Ask which requirement or decision a task comes from." },
+            { "title": "My projects", "description": "List the projects you are on and your role." }
+          ]
+        }
+      ]
+    }
+  ],
+  "permissions": ["identity", "messageTeamMembers"],
+  "validDomains": ["${BOT_HOST}"]
+}

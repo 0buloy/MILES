@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { app, type HttpRequest, type HttpResponseInit } from '@azure/functions';
-import { applySetup, migrateDatabase, sqlConfig } from '@miles/core';
+import { applySetup, createOpenAIClient, indexKnowledge, loadKnowledgeDir, migrateDatabase, modelConfigFromEnv, OpenAIEmbedder, sqlConfig } from '@miles/core';
 import { z } from 'zod';
 
 /**
@@ -46,4 +46,23 @@ app.http('adminSetup', {
     if (!parsed.success) return { status: 400, jsonBody: { ok: false, error: z.prettifyError(parsed.error) } };
     return guard(() => applySetup(cfg(), parsed.data));
   },
+});
+
+app.http('adminIndex', {
+  methods: ['POST'],
+  authLevel: 'admin',
+  route: 'setup/index',
+  handler: () =>
+    guard(async () => {
+      const { SEARCH_ENDPOINT, SEARCH_API_KEY, SEARCH_INDEX } = process.env;
+      if (!SEARCH_ENDPOINT || !SEARCH_API_KEY) throw new Error('SEARCH_ENDPOINT and SEARCH_API_KEY must be set.');
+      const model = modelConfigFromEnv();
+      return indexKnowledge({
+        endpoint: SEARCH_ENDPOINT,
+        indexName: SEARCH_INDEX ?? 'miles-knowledge',
+        apiKey: SEARCH_API_KEY,
+        embedder: new OpenAIEmbedder(createOpenAIClient(model), model.embeddingModel),
+        chunks: loadKnowledgeDir(resolve('knowledge')),
+      });
+    }),
 });
