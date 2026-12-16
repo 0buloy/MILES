@@ -14,8 +14,8 @@ Miles milestone 1 is deployed. It was paused on 2026-12-11 and resumed on 2026-1
 | Key Vault `miles-kv-ohzuoo` | Holds `bot-client-secret`, `search-api-key`, `tools-key` |
 | Azure Bot `miles-bot-ohzuoo` (F0) | Microsoft Teams channel on; single-tenant, pointing at the demo tenant's Miles app |
 | Demo tenant | Users Maya, Lena, Arjun and Sam created and licensed. Teams Project Phoenix and Project Unicorn created, each with a Planner plan. All IDs linked in Azure SQL |
-| Miles app registration | `Tasks.ReadWrite.All` plus 7 temporary setup permissions, all with admin consent |
-| Teams app package | Not uploaded yet. Rebuild it with `scripts/make-app-package.sh <client id> miles-bot-ohzuoo.azurewebsites.net` |
+| Miles app registration | `Tasks.ReadWrite.All` plus 8 temporary setup permissions (including `TeamsAppInstallation.ReadWriteForTeam.All`, application type), all with admin consent |
+| Teams app | Version 0.1.1 (manifest 1.25) uploaded to the org app catalog and installed in Project Phoenix and Project Unicorn. Rebuild with `scripts/make-app-package.sh <client id> miles-bot-ohzuoo.azurewebsites.net`; raise `version` before re-uploading |
 
 Nothing in this table bills while idle. AI Search, the SQL free offer, F1, F0 and Flex Consumption are free; the models, Key Vault, storage and logs charge per use only.
 
@@ -27,17 +27,12 @@ Nothing in this table bills while idle. AI Search, the SQL free offer, F1, F0 an
    az functionapp start -g miles-rg -n miles-tools-ohzuoo
    az webapp start -g miles-rg -n miles-bot-ohzuoo
    ```
-3. **Teams app**: upload `miles-teams-app.zip` in the Teams admin center (Teams apps → Manage apps → Upload new app), then add Miles to both teams:
-   ```bash
-   MASTER=$(az functionapp keys list -g miles-rg -n miles-tools-ohzuoo --query masterKey -o tsv)
-   curl -X POST https://miles-tools-ohzuoo.azurewebsites.net/api/setup/install-app -H "x-functions-key: $MASTER"
-   ```
-4. **Try it** as Maya and as Arjun ([setup.md → Try it](setup.md#try-it)).
-5. **Clean up the tenant** ([tenant-setup.md step 5](tenant-setup.md#step-5--before-the-demo)):
+3. **Try it** as Maya and as Arjun ([setup.md → Try it](setup.md#try-it)).
+4. **Clean up the tenant** ([tenant-setup.md step 5](tenant-setup.md#step-5--before-the-demo)):
    - reset the passwords for Maya, Lena and Arjun;
-   - remove the 7 temporary permissions, keeping `Tasks.ReadWrite.All`;
+   - remove the 8 temporary permissions, keeping `Tasks.ReadWrite.All`;
    - check that security defaults are on.
-6. **Replace the exposed keys** (both were pasted in a chat):
+5. **Replace the exposed keys** (both were pasted in a chat):
    - create a new Miles client secret, then delete the old one;
    - revoke the old OpenAI key at platform.openai.com (no longer used; its Key Vault secret is deleted).
 
