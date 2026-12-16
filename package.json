@@ -18,7 +18,10 @@
     "evals": "tsx evals/run.ts"
   },
   "devDependencies": {
+    "@microsoft/app-manifest": "^1.1.4",
     "@types/node": "^22",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
