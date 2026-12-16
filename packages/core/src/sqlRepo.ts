@@ -141,8 +141,12 @@ export class SqlRepository implements MilesRepository {
   }
 
   async getRequirements(projectId: string): Promise<MemoryRecord[]> {
-    const r = await this.req().input('pid', sql.NVarChar(32), projectId)
-      .query<RecordRow>("SELECT * FROM Record WHERE ProjectId = @pid AND Kind = 'requirement' ORDER BY Id");
+    return this.getRecords(projectId, 'requirement');
+  }
+
+  async getRecords(projectId: string, kind: Exclude<RecordKind, 'lesson'>): Promise<MemoryRecord[]> {
+    const r = await this.req().input('pid', sql.NVarChar(32), projectId).input('kind', sql.NVarChar(16), kind)
+      .query<RecordRow>('SELECT * FROM Record WHERE ProjectId = @pid AND Kind = @kind ORDER BY Id');
     return r.recordset.map(toRecord);
   }
 

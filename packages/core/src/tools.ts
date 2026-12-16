@@ -43,6 +43,11 @@ const modelTools = {
     description: 'Follow the links from a requirement to every task, risk and decision it affects. Read-only.',
     input: z.object({ projectId, requirementId: recordId }),
   },
+  list_records: {
+    description:
+      'List the decisions, tasks or risks (or requirements) of a project, with status and source. Use it for questions like "what are the open risks" or "which decisions were made".',
+    input: z.object({ projectId, kind: z.enum(['requirement', 'decision', 'task', 'risk']) }),
+  },
   get_record: {
     description: 'Get one requirement, decision, task, risk or lesson by ID.',
     input: z.object({ id: recordId }),
@@ -129,6 +134,11 @@ export async function runModelTool(deps: ToolDeps, caller: Caller, name: string,
       const a = parse(modelTools.get_requirements.input, args);
       assertRead(who, a.projectId);
       return (await deps.repo.getRequirements(a.projectId)).map(({ id, title, detail, source }) => ({ id, title, detail, source }));
+    }
+    case 'list_records': {
+      const a = parse(modelTools.list_records.input, args);
+      assertRead(who, a.projectId);
+      return (await deps.repo.getRecords(a.projectId, a.kind)).map(({ id, title, detail, status, source }) => ({ id, title, detail, status, source }));
     }
     case 'search_project_knowledge': {
       const a = parse(modelTools.search_project_knowledge.input, args);

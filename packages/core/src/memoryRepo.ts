@@ -1,6 +1,6 @@
 import { MAX_TRACE_DEPTH, walkLinks, type MilesRepository } from './repo.js';
 import { seedRecords, type SeedData } from './seed.js';
-import type { ChangeRequest, MemoryRecord, Project, ProjectRole, TraceRow, User } from './types.js';
+import type { ChangeRequest, MemoryRecord, Project, ProjectRole, RecordKind, TraceRow, User } from './types.js';
 
 /** In-memory project memory for tests and local development. */
 export class MemoryRepository implements MilesRepository {
@@ -35,7 +35,11 @@ export class MemoryRepository implements MilesRepository {
   }
 
   async getRequirements(projectId: string): Promise<MemoryRecord[]> {
-    return [...this.records.values()].filter((r) => r.kind === 'requirement' && r.projectId === projectId);
+    return this.getRecords(projectId, 'requirement');
+  }
+
+  async getRecords(projectId: string, kind: Exclude<RecordKind, 'lesson'>): Promise<MemoryRecord[]> {
+    return [...this.records.values()].filter((r) => r.kind === kind && r.projectId === projectId).sort((a, b) => a.id.localeCompare(b.id));
   }
 
   async getRecord(id: string): Promise<MemoryRecord | null> {

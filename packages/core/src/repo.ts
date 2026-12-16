@@ -4,6 +4,7 @@ import type {
   MemoryRecord,
   Project,
   ProjectRole,
+  RecordKind,
   TraceRow,
   User,
 } from './types.js';
@@ -21,6 +22,8 @@ export interface MilesRepository {
   listProjects(): Promise<Project[]>;
   getProject(projectId: string): Promise<Project | null>;
   getRequirements(projectId: string): Promise<MemoryRecord[]>;
+  /** Requirements, decisions, tasks or risks of one project (lessons are not per project). */
+  getRecords(projectId: string, kind: Exclude<RecordKind, 'lesson'>): Promise<MemoryRecord[]>;
   getRecord(id: string): Promise<MemoryRecord | null>;
   traceImpact(projectId: string, requirementId: string, maxDepth?: number): Promise<TraceRow[]>;
   createChangeRequest(change: Omit<ChangeRequest, 'id' | 'createdAt'>): Promise<ChangeRequest>;

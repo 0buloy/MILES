@@ -22,6 +22,18 @@ describe('model tools', () => {
     expect(out).toEqual([expect.objectContaining({ id: 'PHX', canApprove: true })]);
   });
 
+  it('lists the risks of a project the caller can read', async () => {
+    const out = (await runModelTool(makeDeps(), caller('arjun'), 'list_records', { projectId: 'PHX', kind: 'risk' })) as Array<{ id: string }>;
+    expect(out.map((r) => r.id)).toEqual(['RSK-PHX-01', 'RSK-PHX-02']);
+    const pmo = (await runModelTool(makeDeps(), caller('sam'), 'list_records', { projectId: 'UNI', kind: 'risk' })) as Array<{ id: string }>;
+    expect(pmo.map((r) => r.id)).toEqual(['RSK-UNI-01']);
+  });
+
+  it('refuses list_records for a project the caller is not on, and rejects lessons and bad kinds', async () => {
+    await expect(runModelTool(makeDeps(), caller('lena'), 'list_records', { projectId: 'UNI', kind: 'risk' })).rejects.toBeInstanceOf(AccessDeniedError);
+    await expect(runModelTool(makeDeps(), caller('arjun'), 'list_records', { projectId: 'PHX', kind: 'lesson' })).rejects.toBeInstanceOf(ToolInputError);
+  });
+
   it('refuses people who are not set up', async () => {
     await expect(runModelTool(makeDeps(), { aadObjectId: 'stranger' }, 'list_my_projects', {})).rejects.toBeInstanceOf(AccessDeniedError);
   });
