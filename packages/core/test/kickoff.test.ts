@@ -228,3 +228,16 @@ describe('kickoff cards', () => {
     expect(json).toContain('PRE-UNI-01');
   });
 });
+
+describe('link normalization', () => {
+  it('turns a task "implemented_by" its requirement into the right direction', async () => {
+    const draft = unicornDraft();
+    draft.items[1]!.links = []; // r2 no longer points to t3 ...
+    draft.items[5]!.links = [{ to: 'r2', type: 'implemented_by' }]; // ... t3 points to r2 instead
+    const deps = makeDeps(withUnicornPlan);
+    const { kickoffId } = await propose(deps, draft);
+    const stored = (await deps.repo.getKickoffDraft(kickoffId))!;
+    expect(stored.items.find((i) => i.ref === 'r2')!.links).toEqual([{ to: 't3', type: 'implemented_by' }]);
+    expect(stored.items.find((i) => i.ref === 't3')!.links).toEqual([]);
+  });
+});

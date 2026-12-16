@@ -31,6 +31,27 @@ const LINK_RULES: Record<KickoffKind, Partial<Record<LinkType, Array<KickoffKind
   risk: { learned_from: ['lesson'] },
 };
 
+/**
+ * Turns links written from the wrong end into the right direction, e.g. a task "implemented_by" its
+ * requirement becomes the requirement "implemented_by" the task. Only between items of the same draft,
+ * and only when the reversed link is allowed and the original is not.
+ */
+export function normalizeKickoffLinks(items: KickoffItem[]): KickoffItem[] {
+  const byRef = new Map(items.map((i) => [i.ref, i]));
+  const out = items.map((i) => ({ ...i, links: [] as KickoffItem['links'] }));
+  const outByRef = new Map(out.map((i) => [i.ref, i]));
+  for (const item of items) {
+    for (const link of item.links) {
+      const target = byRef.get(link.to);
+      const forward = target ? (LINK_RULES[item.kind][link.type] ?? []).includes(target.kind) : true;
+      const reverse = target && (LINK_RULES[target.kind][link.type] ?? []).includes(item.kind);
+      const [from, to] = !forward && reverse ? [outByRef.get(target.ref)!, item.ref] : [outByRef.get(item.ref)!, link.to];
+      if (!from.links.some((l) => l.to === to && l.type === link.type)) from.links.push({ to, type: link.type });
+    }
+  }
+  return out;
+}
+
 /** Plain-language link rules, given to the model with the kickoff inputs. */
 export const KICKOFF_LINK_RULES = [
   'requirement implemented_by task (every task needs a requirement or a prerequisite pointing to it)',
@@ -85,7 +106,9 @@ export async function kickoffProblems(items: KickoffItem[], ctx: KickoffContext)
       }
       const allowed = LINK_RULES[item.kind][link.type] ?? [];
       if (!allowed.includes(target.kind as KickoffKind | 'lesson')) {
-        problems.push(`${item.ref}: a ${item.kind} cannot have "${link.type}" to a ${target.kind}. Rules: ${KICKOFF_LINK_RULES.join('; ')}.`);
+        problems.push(
+          `${item.ref}: a ${item.kind} cannot have "${link.type}" to a ${target.kind}. Put each link on the item it starts from (e.g. a requirement's links hold { to: "<task ref>", type: "implemented_by" }). Rules: ${KICKOFF_LINK_RULES.join('; ')}.`,
+        );
       }
     }
   }

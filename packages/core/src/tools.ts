@@ -1,5 +1,14 @@
 import { z } from 'zod';
-import { KICKOFF_LINK_RULES, kickoffCounts, kickoffItemSchema, kickoffProblems, MAX_KICKOFF_ITEMS, plannerNotes, tasksWithoutReason } from './kickoff.js';
+import {
+  KICKOFF_LINK_RULES,
+  kickoffCounts,
+  kickoffItemSchema,
+  kickoffProblems,
+  MAX_KICKOFF_ITEMS,
+  normalizeKickoffLinks,
+  plannerNotes,
+  tasksWithoutReason,
+} from './kickoff.js';
 import type { KnowledgeSearch } from './knowledge.js';
 import type { ToolSpec } from './llm.js';
 import type { PlannerClient } from './planner.js';
@@ -240,7 +249,7 @@ export async function runModelTool(deps: ToolDeps, caller: Caller, name: string,
       const a = parse(modelTools.propose_kickoff.input, args);
       assertApprove(who, a.projectId);
       const project = projects.find((p) => p.id === a.projectId)!;
-      const items = a.items as KickoffItem[];
+      const items = normalizeKickoffLinks(a.items as KickoffItem[]);
       const problems = await kickoffProblems(items, { project, lessons: await deps.repo.getLessons(), repo: deps.repo });
       if (problems.length) throw new ToolInputError(`The draft was not stored. Fix these and call propose_kickoff again:\n- ${problems.slice(0, 12).join('\n- ')}`);
       const draft = await deps.repo.createKickoffDraft({ projectId: a.projectId, status: 'proposed', items, proposedBy: who.user.id });

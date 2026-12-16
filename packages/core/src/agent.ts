@@ -1,4 +1,4 @@
-import { EXPLAIN_INSTRUCTIONS, MILES_INSTRUCTIONS, quoteUntrusted } from './instructions.js';
+import { EXPLAIN_INSTRUCTIONS, MILES_INSTRUCTIONS, quoteUntrusted, withInjectionNote } from './instructions.js';
 import type { ModelClient, ModelInput } from './llm.js';
 import { AccessDeniedError } from './roles.js';
 import { modelToolSpecs, ToolInputError, type CardActionResult } from './tools.js';
@@ -49,7 +49,7 @@ export async function runAgentTurn(opts: {
     const turn = await opts.model.respond({ instructions: MILES_INSTRUCTIONS, input, tools, previousResponseId });
     previousResponseId = turn.responseId;
     if (turn.calls.length === 0) {
-      return { text: turn.text, responseId: turn.responseId, proposedChangeIds, proposedKickoffIds, toolCalls };
+      return { text: withInjectionNote(opts.userText, turn.text), responseId: turn.responseId, proposedChangeIds, proposedKickoffIds, toolCalls };
     }
     input = [];
     for (const call of turn.calls) {

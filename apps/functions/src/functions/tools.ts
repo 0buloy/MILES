@@ -7,7 +7,12 @@ import { runCardAction, runModelTool, toErrorBody, toolDepsFromEnv, type ToolDep
  * tool checks that caller's project role before reading or writing anything.
  */
 let deps: Promise<ToolDeps> | undefined;
-const getDeps = () => (deps ??= toolDepsFromEnv());
+const getDeps = () =>
+  (deps ??= toolDepsFromEnv().catch((err: unknown) => {
+    // Don't keep a failed connection (e.g. Azure SQL still resuming from auto-pause): try again on the next request.
+    deps = undefined;
+    throw err;
+  }));
 
 function readBody(body: unknown): ToolRequestBody {
   const b = body as Partial<ToolRequestBody> | null;
