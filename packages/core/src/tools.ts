@@ -46,7 +46,7 @@ const recordId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
  */
 const modelTools = {
   list_my_projects: {
-    description: 'List the projects the person asking is a member of, with their role in each.',
+    description: 'List the projects the person asking is a member of, with their role in each. askedFromThisTeam marks the project whose team channel the message was sent in.',
     input: z.object({}),
   },
   get_requirements: {
@@ -184,6 +184,8 @@ export async function runModelTool(deps: ToolDeps, caller: Caller, name: string,
           goLive: p.goLive,
           roles: who.roles.filter((r) => r.projectId === p.id || r.projectId === '*').map((r) => r.role),
           canApprove: canApprove(who, p.id),
+          // The message was sent in this project's team (a channel), so "this channel" means this project.
+          ...(caller.place && p.groupId && p.groupId.toLowerCase() === caller.place.teamGroupId.toLowerCase() ? { askedFromThisTeam: true } : {}),
         }));
     }
     case 'get_requirements': {

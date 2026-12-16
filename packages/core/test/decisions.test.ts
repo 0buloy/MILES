@@ -35,6 +35,14 @@ const decisions = {
 };
 
 describe('get_channel_discussion', () => {
+  it('list_my_projects marks the project whose team channel the message came from', async () => {
+    const deps = makeDeps(withUnicornTeam);
+    const inTeam = (await runModelTool(deps, inChannel('arjun'), 'list_my_projects', {})) as Array<{ id: string; askedFromThisTeam?: boolean }>;
+    expect(inTeam.filter((p) => p.askedFromThisTeam).map((p) => p.id)).toEqual(['UNI']);
+    const personal = (await runModelTool(deps, caller('arjun'), 'list_my_projects', {})) as Array<{ askedFromThisTeam?: boolean }>;
+    expect(personal.some((p) => p.askedFromThisTeam)).toBe(false);
+  });
+
   it('reads the channel the person asked in, for a project member', async () => {
     const deps = makeDeps(withUnicornTeam);
     const out = (await runModelTool(deps, inChannel('arjun'), 'get_channel_discussion', { projectId: 'UNI' })) as { scope: string; messages: Array<{ from: string; text: string }> };
