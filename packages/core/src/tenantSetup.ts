@@ -225,7 +225,7 @@ export async function setupTenant(graph: Graph, store: SetupStore, seed: SeedDat
 /**
  * Installs the Miles Teams app into each project's team. The app must first be uploaded to the
  * organization's app catalog (Teams admin center): Microsoft Graph does not allow an app identity to publish.
- * Needs TeamsAppInstallation.ReadWriteSelfForTeam.All and AppCatalog.Read.All.
+ * Needs TeamsAppInstallation.ReadWriteForTeam.All and AppCatalog.Read.All (ReadWriteSelfForTeam.All is refused with 403).
  */
 export async function installMilesApp(
   graph: Graph,
