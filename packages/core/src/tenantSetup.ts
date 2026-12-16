@@ -1,6 +1,7 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import { assertGuid, type Graph, GRAPH_BASE, GraphError } from './graph.js';
 import { GraphPlannerClient } from './planner.js';
+import type { ChannelMessage } from './channels.js';
 import type { SeedData } from './seed.js';
 
 /**
@@ -269,4 +270,53 @@ export async function installMilesApp(
     }
   }
   return { teamsAppId: teamsApp.id, version, installed };
+}
+
+/** Escapes text for a Teams message body in HTML. */
+const html = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/**
+ * Creates a new channel in a team and imports a synthetic discussion into it, posted as the demo users
+ * with their original dates (Teams "migration mode"). This is how the demo channel gets messages from
+ * Maya, Arjun and Lena without anyone signing in as them. Needs Teamwork.Migrate.All (application).
+ */
+export async function importChannelDiscussion(
+  graph: Graph,
+  opts: { teamGroupId: string; channelName: string; messages: ChannelMessage[]; userIds: Record<string, string> },
+): Promise<{ channelId: string; imported: number }> {
+  assertGuid(opts.teamGroupId, 'teamGroupId');
+  const missing = [...new Set(opts.messages.map((m) => m.from))].filter((n) => !opts.userIds[n]);
+  if (missing.length) throw new Error(`No Microsoft Entra ID for ${missing.join(', ')}. Run setup/tenant first.`);
+  for (const id of Object.values(opts.userIds)) assertGuid(id, 'user ID');
+  const sorted = [...opts.messages].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const first = new Date(Date.parse(sorted[0]?.createdAt ?? new Date().toISOString()) - 3_600_000).toISOString();
+
+  const channel = (
+    await graph.request<{ id: string }>('POST', `/teams/${opts.teamGroupId}/channels`, {
+      body: {
+        '@microsoft.graph.channelCreationMode': 'migration',
+        displayName: opts.channelName,
+        description: 'Synthetic demo discussion for Miles decision capture.',
+        membershipType: 'standard',
+        createdDateTime: first,
+      },
+    })
+  ).body;
+  const base = `/teams/${opts.teamGroupId}/channels/${encodeURIComponent(channel.id)}/messages`;
+  const newIds = new Map<string, string>();
+  let imported = 0;
+  for (const m of sorted) {
+    const body = {
+      createdDateTime: m.createdAt,
+      from: { user: { id: opts.userIds[m.from], displayName: m.from, userIdentityType: 'aadUser' } },
+      body: { contentType: 'html', content: `<p>${html(m.text)}</p>` },
+    };
+    const parent = m.replyTo ? newIds.get(m.replyTo) : undefined;
+    if (m.replyTo && !parent) throw new Error(`Reply ${m.id} comes before its thread ${m.replyTo}.`);
+    const created = (await graph.request<{ id: string }>('POST', parent ? `${base}/${parent}/replies` : base, { body, retryOn: [404], attempts: 8 })).body;
+    newIds.set(m.id, created.id);
+    imported++;
+  }
+  await graph.request('POST', `/teams/${opts.teamGroupId}/channels/${encodeURIComponent(channel.id)}/completeMigration`, { retryOn: [404] });
+  return { channelId: channel.id, imported };
 }

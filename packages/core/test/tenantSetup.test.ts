@@ -261,3 +261,32 @@ describe('installing the Teams app', () => {
     await expect(installMilesApp(new FakeTenant(), BOT, { PHX: "x') or 1 eq 1" })).rejects.toThrow(/GUID/);
   });
 });
+
+describe('importChannelDiscussion', () => {
+  it('creates a migration-mode channel, imports roots and replies as the demo users, then completes it', async () => {
+    const { importChannelDiscussion } = await import('../src/tenantSetup.js');
+    const calls: Array<{ method: string; path: string; body: any }> = [];
+    let n = 0;
+    const graph: Graph = {
+      async request<T>(method: string, path: string, options: GraphRequestOptions = {}) {
+        calls.push({ method, path, body: options.body });
+        const body = path.endsWith('/channels') ? { id: '19:demo@thread.tacv2' } : { id: `m${++n}` };
+        return { status: 201, headers: new Headers(), body: body as T };
+      },
+    };
+    const result = await importChannelDiscussion(graph, {
+      teamGroupId: guid(2),
+      channelName: 'Decision demo',
+      messages: [
+        { id: '1', from: 'Arjun Rao', createdAt: '2026-12-14T09:12:00Z', text: 'Swap Pune & Lyon?' },
+        { id: '2', replyTo: '1', from: 'Maya Chen', createdAt: '2026-12-14T09:40:00Z', text: 'Yes. Decision: Lyon first.' },
+      ],
+      userIds: { 'Arjun Rao': guid(10), 'Maya Chen': guid(11) },
+    });
+    expect(result).toEqual({ channelId: '19:demo@thread.tacv2', imported: 2 });
+    expect(calls[0]!.body).toMatchObject({ '@microsoft.graph.channelCreationMode': 'migration', displayName: 'Decision demo' });
+    expect(calls[1]!.body).toMatchObject({ createdDateTime: '2026-12-14T09:12:00Z', from: { user: { id: guid(10), displayName: 'Arjun Rao' } }, body: { content: '<p>Swap Pune &amp; Lyon?</p>' } });
+    expect(calls[2]!.path).toMatch(/messages\/m1\/replies$/);
+    expect(calls[3]!.path).toMatch(/completeMigration$/);
+  });
+});

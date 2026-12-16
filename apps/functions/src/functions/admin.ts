@@ -9,6 +9,8 @@ import {
   GraphClient,
   GraphError,
   GraphPlannerClient,
+  type ChannelMessage,
+  importChannelDiscussion,
   indexKnowledge,
   installMilesApp,
   loadKnowledgeDir,
@@ -209,6 +211,28 @@ app.http('adminCheckChannels', {
         }
       }
       return out;
+    });
+  },
+});
+
+/**
+ * Demo: creates a "Decision demo" channel in a project team, filled with the synthetic discussion in
+ * db/seed/unicorn-channel.json as posted by the demo users. Needs Teamwork.Migrate.All (temporary).
+ */
+app.http('adminDemoChannel', {
+  methods: ['POST'],
+  authLevel: 'admin',
+  route: 'setup/demo-channel',
+  handler: async (req: HttpRequest) => {
+    const parsed = z.object({ projectId: id, channelName: z.string().min(1).max(50).default('Decision demo') }).safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return { status: 400, jsonBody: { ok: false, error: z.prettifyError(parsed.error) } };
+    return guard(async () => {
+      const store = new SqlSetupStore(cfg());
+      const groupId = (await store.loadProjects())[parsed.data.projectId]?.groupId;
+      if (!groupId) throw new Error(`No team recorded for ${parsed.data.projectId}.`);
+      const { messages } = JSON.parse(readFileSync(resolve('db/seed/unicorn-channel.json'), 'utf8')) as { messages: ChannelMessage[] };
+      const result = await importChannelDiscussion(graphClient(), { teamGroupId: groupId, channelName: parsed.data.channelName, messages, userIds: await store.loadIdentities() });
+      return { projectId: parsed.data.projectId, teamGroupId: groupId, ...result };
     });
   },
 });

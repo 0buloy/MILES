@@ -477,6 +477,17 @@ export async function applySetup(
 export class SqlSetupStore {
   constructor(private readonly config: sql.config) {}
 
+  /** Demo users' display names → Microsoft Entra object IDs, for users already linked. */
+  async loadIdentities(): Promise<Record<string, string>> {
+    const pool = await new sql.ConnectionPool(this.config).connect();
+    try {
+      const r = await pool.request().query<{ DisplayName: string; AadObjectId: string }>('SELECT DisplayName, AadObjectId FROM AppUser WHERE AadObjectId IS NOT NULL');
+      return Object.fromEntries(r.recordset.map((u) => [u.DisplayName, u.AadObjectId]));
+    } finally {
+      await pool.close();
+    }
+  }
+
   async loadProjects(): Promise<Record<string, { groupId: string | null; plannerPlanId: string | null }>> {
     const pool = await new sql.ConnectionPool(this.config).connect();
     try {
