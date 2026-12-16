@@ -91,6 +91,24 @@ curl -X POST "$TOOLS_URL/api/setup/reset-kickoff" -H "x-functions-key: $MASTER" 
 ```
 The endpoint refuses projects with seeded records, so Phoenix can't be wiped.
 
+### Decision capture
+The Teams app (0.2.0 and later) asks each team for one permission: read that team's channel messages (`ChannelMessage.Read.Group`, granted per team, not tenant-wide). After uploading a new app version, run `setup/install-app` again. It upgrades Miles in each project team and grants the permission.
+
+In the Project Unicorn channel, post a short discussion as the demo users, for example (also in `db/seed/unicorn-channel.json`):
+- Arjun: "Lyon's site IT team says their firewall change window is in April, Pune's is not until mid May. Should we swap the Pune and Lyon installation dates?"
+- Maya (reply): "Yes. Decision: we install Lyon on 3 May 2027 and Pune on 24 May 2027."
+- Lena: "Do we need a second monitoring dashboard for the Contoso NOC, or is one enough?"
+- Maya (reply): "Agreed with Contoso today: one central dashboard only, with read-only access for their NOC team."
+- Arjun: "Should we order spare power supplies now or wait for the Osaka install? Let's discuss on Thursday."
+
+Then, as Maya: **@Miles capture the decisions from this channel**. Expected:
+- Miles lists two decisions, each linked to the Unicorn tasks or requirements it affects (run the kickoff first, so those exist).
+- The spare power supplies question is listed as an open point, not a decision.
+- A card lets Maya untick decisions and approve.
+- On Approve, DEC-UNI-01 and DEC-UNI-02 are created, linked from the tasks they affect, and those tasks' Planner notes get the decision.
+
+Ask in a thread reply to capture only that thread. In channels, Miles answers only when @mentioned.
+
 Schema changes after the base schema are run-once files in `db/migrations/`. `setup/migrate`, which `deploy.sh` runs, applies any that are new and records them in the `SchemaMigration` table.
 
 ## Run locally (no Azure)

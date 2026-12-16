@@ -1,6 +1,6 @@
 # Where we left off
 
-Miles is deployed with feature 1 (change impact) and feature 2 (kickoff with past lessons). It was paused on 2026-12-11 and resumed on 2026-12-16. On that day the models moved from the OpenAI API to Azure OpenAI in this subscription, and the kickoff feature was built. To pause again, stop both apps (`az functionapp stop` / `az webapp stop`). Nothing else bills while idle.
+Miles is deployed with feature 1 (change impact), feature 2 (kickoff with past lessons) and feature 3 (decision capture; waiting for the 0.2.0 Teams app to be uploaded). It was paused on 2026-12-11 and resumed on 2026-12-16. On that day the models moved from the OpenAI API to Azure OpenAI in this subscription, and the kickoff feature was built. To pause again, stop both apps (`az functionapp stop` / `az webapp stop`). Nothing else bills while idle.
 
 ## State
 
@@ -9,14 +9,14 @@ Miles is deployed with feature 1 (change impact) and feature 2 (kickoff with pas
 | Azure resource group `miles-rg` | Deployed. The Functions app `miles-tools-ohzuoo` and the bot web app `miles-bot-ohzuoo` are **running** |
 | Models | Microsoft Foundry resource `miles-foundry-ohzuoo` with `gpt-4.1-mini` and `text-embedding-3-small` (Global Standard, pay per token, no key: managed identity) |
 | Regions | Southeast Asia for most resources. East Asia for the bot web app (no F1 quota in Southeast Asia) and Azure SQL (Southeast Asia was not accepting new SQL servers) |
-| Azure SQL `miles-sql-ohzuoo-eastasia/miles` | Schema, synthetic seed and migrations `001-kickoff` and `002-reset-unicorn` applied. Free offer; it pauses itself after 60 minutes without queries, and the first request after a pause can fail once while it resumes |
+| Azure SQL `miles-sql-ohzuoo-eastasia/miles` | Schema, synthetic seed and migrations `001-kickoff`, `002-reset-unicorn` and `003-decision-drafts` applied. Free offer; it pauses itself after 60 minutes without queries, and the first request after a pause can fail once while it resumes |
 | Azure AI Search `miles-search-ohzuoo` (free) | 20 knowledge chunks indexed, including the Unicorn bill of materials |
 | Key Vault `miles-kv-ohzuoo` | Holds `bot-client-secret`, `search-api-key`, `tools-key` |
 | Azure Bot `miles-bot-ohzuoo` (F0) | Microsoft Teams channel on; single-tenant, pointing at the demo tenant's Miles app |
 | Demo tenant | Users Maya, Lena, Arjun and Sam created and licensed. Teams Project Phoenix and Project Unicorn created, each with a Planner plan. All IDs linked in Azure SQL |
 | Miles app registration | `Tasks.ReadWrite.All` plus 8 temporary setup permissions (including `TeamsAppInstallation.ReadWriteForTeam.All`, application type), all with admin consent |
 | Project Unicorn | Empty and ready for the kickoff demo: the live test's records and its 7 Planner tasks were removed with `setup/reset-kickoff` |
-| Teams app | Version 0.1.1 (manifest 1.25) uploaded to the org app catalog and installed in Project Phoenix and Project Unicorn. Rebuild with `scripts/make-app-package.sh <client id> miles-bot-ohzuoo.azurewebsites.net`; raise `version` before re-uploading |
+| Teams app | Version 0.1.1 (manifest 1.25) uploaded to the org app catalog and installed in Project Phoenix and Project Unicorn. **Version 0.2.0** (adds the per-team permission to read channel messages, for decision capture) is built but not uploaded yet: update the app in the Teams admin center, then run `setup/install-app`. Rebuild with `scripts/make-app-package.sh <client id> miles-bot-ohzuoo.azurewebsites.net`; raise `version` before re-uploading |
 
 ## Live end-to-end test (2026-12-16)
 The real bot code was run against the live model and the live tools: Azure Functions, Azure SQL, AI Search and Planner, with the demo users' identities. A fake Bot Service connector stood in for Teams, so Teams card rendering and Bot Service sign-in were not covered. **All 10 cases passed:**
