@@ -52,7 +52,7 @@ export class GraphClient implements Graph {
     for (let attempt = 1; ; attempt++) {
       const token = await this.credential.getToken('https://graph.microsoft.com/.default');
       if (!token) throw new Error('Could not get a Microsoft Graph token.');
-      const res = await fetch(`${GRAPH_BASE}${path}`, {
+      const res = await fetch(path.startsWith('https://graph.microsoft.com/') ? path : `${GRAPH_BASE}${path}`, {
         method,
         headers: { Authorization: `Bearer ${token.token}`, 'Content-Type': 'application/json', ...options.headers },
         body: options.body === undefined ? undefined : JSON.stringify(options.body),

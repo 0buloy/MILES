@@ -224,14 +224,14 @@ app.http('adminDemoChannel', {
   authLevel: 'admin',
   route: 'setup/demo-channel',
   handler: async (req: HttpRequest) => {
-    const parsed = z.object({ projectId: id, channelName: z.string().min(1).max(50).default('Decision demo') }).safeParse(await req.json().catch(() => null));
+    const parsed = z.object({ projectId: id, channelName: z.string().min(1).max(50).default('Decision demo'), channelId: z.string().max(200).optional() }).safeParse(await req.json().catch(() => null));
     if (!parsed.success) return { status: 400, jsonBody: { ok: false, error: z.prettifyError(parsed.error) } };
     return guard(async () => {
       const store = new SqlSetupStore(cfg());
       const groupId = (await store.loadProjects())[parsed.data.projectId]?.groupId;
       if (!groupId) throw new Error(`No team recorded for ${parsed.data.projectId}.`);
       const { messages } = JSON.parse(readFileSync(resolve('db/seed/unicorn-channel.json'), 'utf8')) as { messages: ChannelMessage[] };
-      const result = await importChannelDiscussion(graphClient(), { teamGroupId: groupId, channelName: parsed.data.channelName, messages, userIds: await store.loadIdentities() });
+      const result = await importChannelDiscussion(graphClient(), { teamGroupId: groupId, channelName: parsed.data.channelName, channelId: parsed.data.channelId, messages, userIds: await store.loadIdentities() });
       return { projectId: parsed.data.projectId, teamGroupId: groupId, ...result };
     });
   },

@@ -31,7 +31,8 @@ App registrations → **Miles → API permissions → + Add a permission → Mic
 | `AppCatalog.Read.All` | Find the uploaded Miles app | Remove after setup |
 | `TeamsAppInstallation.ReadWriteForTeam.All` | Add Miles to the two teams (the "Self" variant is refused: Teams does not link the uploaded app to the Miles app registration) | Remove after setup |
 | `TeamsAppInstallation.ReadWriteAndConsentForTeam.All` | Upgrade Miles in the two teams and grant the team-scoped permission to read channel messages (decision capture, app 0.2.0) | Remove after setup |
-| `Teamwork.Migrate.All` | Create the "Decision demo" channel in Project Unicorn and import the synthetic discussion as Maya, Arjun and Lena with their original dates (`setup/demo-channel`) | Remove after setup |
+| `Channel.Create` | Create the "Decision demo" channel in Project Unicorn (`setup/demo-channel`) | Remove after setup |
+| `Teamwork.Migrate.All` | Switch that channel to import mode and import the synthetic discussion as Maya, Arjun and Lena with their original dates (`setup/demo-channel`) | Remove after setup |
 
 Click **Grant admin consent for …** → **Yes**. Every row should now show a green tick.
 

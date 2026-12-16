@@ -277,32 +277,39 @@ const html = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').repla
 
 /**
  * Creates a new channel in a team and imports a synthetic discussion into it, posted as the demo users
- * with their original dates (Teams "migration mode"). This is how the demo channel gets messages from
- * Maya, Arjun and Lena without anyone signing in as them. Needs Teamwork.Migrate.All (application).
+ * with their original dates (Teams import, "migration mode"). This is how the demo channel gets messages
+ * from Maya, Arjun and Lena without anyone signing in as them. Needs Teamwork.Migrate.All (application).
+ * Pass channelId to finish an import into a channel created by an earlier, failed run.
  */
 export async function importChannelDiscussion(
   graph: Graph,
-  opts: { teamGroupId: string; channelName: string; messages: ChannelMessage[]; userIds: Record<string, string> },
+  opts: { teamGroupId: string; channelName: string; channelId?: string; messages: ChannelMessage[]; userIds: Record<string, string> },
 ): Promise<{ channelId: string; imported: number }> {
   assertGuid(opts.teamGroupId, 'teamGroupId');
   const missing = [...new Set(opts.messages.map((m) => m.from))].filter((n) => !opts.userIds[n]);
   if (missing.length) throw new Error(`No Microsoft Entra ID for ${missing.join(', ')}. Run setup/tenant first.`);
   for (const id of Object.values(opts.userIds)) assertGuid(id, 'user ID');
+  if (opts.channelId !== undefined && !/^19:[\w.@-]+$/.test(opts.channelId)) throw new Error('channelId is not a Teams channel ID.');
   const sorted = [...opts.messages].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const first = new Date(Date.parse(sorted[0]?.createdAt ?? new Date().toISOString()) - 3_600_000).toISOString();
 
-  const channel = (
-    await graph.request<{ id: string }>('POST', `/teams/${opts.teamGroupId}/channels`, {
-      body: {
-        '@microsoft.graph.channelCreationMode': 'migration',
-        displayName: opts.channelName,
-        description: 'Synthetic demo discussion for Miles decision capture.',
-        membershipType: 'standard',
-        createdDateTime: first,
-      },
-    })
-  ).body;
-  const base = `/teams/${opts.teamGroupId}/channels/${encodeURIComponent(channel.id)}/messages`;
+  // Teams creates migration-mode channels only in teams that are themselves being imported; an existing
+  // team gets an ordinary channel that is then switched into import mode.
+  const channel = opts.channelId
+    ? { id: opts.channelId }
+    : (
+        await graph.request<{ id: string }>('POST', `/teams/${opts.teamGroupId}/channels`, {
+          body: { displayName: opts.channelName, description: 'Synthetic demo discussion for Miles decision capture.', membershipType: 'standard' },
+        })
+      ).body;
+  const channelPath = `/teams/${opts.teamGroupId}/channels/${encodeURIComponent(channel.id)}`;
+  try {
+    await graph.request('POST', `${channelPath}/startMigration`, { body: { conversationCreationDateTime: first }, retryOn: [404], attempts: 8 });
+  } catch (e) {
+    // A rerun with channelId finds the channel already in import mode.
+    if (!(opts.channelId && /already|migration/i.test(String(e)))) throw e;
+  }
+  const base = `${channelPath}/messages`;
   const newIds = new Map<string, string>();
   let imported = 0;
   for (const m of sorted) {
@@ -317,6 +324,6 @@ export async function importChannelDiscussion(
     newIds.set(m.id, created.id);
     imported++;
   }
-  await graph.request('POST', `/teams/${opts.teamGroupId}/channels/${encodeURIComponent(channel.id)}/completeMigration`, { retryOn: [404] });
+  await graph.request('POST', `${channelPath}/completeMigration`, { retryOn: [404] });
   return { channelId: channel.id, imported };
 }

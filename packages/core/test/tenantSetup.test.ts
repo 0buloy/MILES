@@ -263,7 +263,7 @@ describe('installing the Teams app', () => {
 });
 
 describe('importChannelDiscussion', () => {
-  it('creates a migration-mode channel, imports roots and replies as the demo users, then completes it', async () => {
+  it('creates a channel, switches it to import mode, imports roots and replies as the demo users, then completes it', async () => {
     const { importChannelDiscussion } = await import('../src/tenantSetup.js');
     const calls: Array<{ method: string; path: string; body: any }> = [];
     let n = 0;
@@ -284,9 +284,11 @@ describe('importChannelDiscussion', () => {
       userIds: { 'Arjun Rao': guid(10), 'Maya Chen': guid(11) },
     });
     expect(result).toEqual({ channelId: '19:demo@thread.tacv2', imported: 2 });
-    expect(calls[0]!.body).toMatchObject({ '@microsoft.graph.channelCreationMode': 'migration', displayName: 'Decision demo' });
-    expect(calls[1]!.body).toMatchObject({ createdDateTime: '2026-12-14T09:12:00Z', from: { user: { id: guid(10), displayName: 'Arjun Rao' } }, body: { content: '<p>Swap Pune &amp; Lyon?</p>' } });
-    expect(calls[2]!.path).toMatch(/messages\/m1\/replies$/);
-    expect(calls[3]!.path).toMatch(/completeMigration$/);
+    expect(calls[0]!.body).toMatchObject({ displayName: 'Decision demo', membershipType: 'standard' });
+    expect(calls[1]!.path).toMatch(/startMigration$/);
+    expect(calls[1]!.body).toEqual({ conversationCreationDateTime: '2026-12-14T08:12:00.000Z' });
+    expect(calls[2]!.body).toMatchObject({ createdDateTime: '2026-12-14T09:12:00Z', from: { user: { id: guid(10), displayName: 'Arjun Rao' } }, body: { content: '<p>Swap Pune &amp; Lyon?</p>' } });
+    expect(calls[3]!.path).toMatch(/messages\/m2\/replies$/);
+    expect(calls[4]!.path).toMatch(/completeMigration$/);
   });
 });
