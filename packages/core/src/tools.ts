@@ -117,6 +117,11 @@ export async function runModelTool(deps: ToolDeps, caller: Caller, name: string,
   const who = await resolveCaller(deps.repo, caller);
   const projects = await deps.repo.listProjects();
   const readable = readableProjectIds(who, projects.map((p) => p.id));
+  // An unknown project ID (e.g. a project name such as "Phoenix") would otherwise read as "nothing found".
+  const askedProject = (args as { projectId?: unknown } | null)?.projectId;
+  if (typeof askedProject === 'string' && !projects.some((p) => p.id === askedProject)) {
+    throw new ToolInputError(`Unknown project "${askedProject}". Use a project id from list_my_projects: ${readable.join(', ') || 'none'}.`);
+  }
 
   switch (name as ModelToolName) {
     case 'list_my_projects': {

@@ -45,6 +45,12 @@ describe('model tools', () => {
     expect(out.linksTo.map((l) => l.id).sort()).toEqual(['RSK-PHX-01', 'TSK-PHX-06']);
   });
 
+  it('rejects a project name in place of its ID instead of returning nothing', async () => {
+    await expect(runModelTool(makeDeps(), caller('sam'), 'list_records', { projectId: 'Phoenix', kind: 'risk' })).rejects.toThrow(
+      /Unknown project "Phoenix".*PHX, UNI/,
+    );
+  });
+
   it('refuses people who are not set up', async () => {
     await expect(runModelTool(makeDeps(), { aadObjectId: 'stranger' }, 'list_my_projects', {})).rejects.toBeInstanceOf(AccessDeniedError);
   });
