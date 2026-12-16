@@ -25,6 +25,8 @@ export interface MilesRepository {
   /** Requirements, decisions, tasks or risks of one project (lessons are not per project). */
   getRecords(projectId: string, kind: Exclude<RecordKind, 'lesson'>): Promise<MemoryRecord[]>;
   getRecord(id: string): Promise<MemoryRecord | null>;
+  /** Links into and out of one record (e.g. which requirement a task implements). */
+  getLinks(id: string): Promise<Link[]>;
   traceImpact(projectId: string, requirementId: string, maxDepth?: number): Promise<TraceRow[]>;
   createChangeRequest(change: Omit<ChangeRequest, 'id' | 'createdAt'>): Promise<ChangeRequest>;
   getChangeRequest(id: string): Promise<ChangeRequest | null>;

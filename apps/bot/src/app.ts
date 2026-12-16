@@ -55,6 +55,8 @@ const WELCOME =
 
 function friendly(err: unknown): string {
   if (err instanceof AccessDeniedError || err instanceof ToolInputError) return err.message;
+  // By name as well: a second copy of @miles/core (e.g. in tests) has its own error classes.
+  if (err instanceof Error && (err.name === 'AccessDeniedError' || err.name === 'ToolInputError')) return err.message;
   return 'Something went wrong on my side. Please try again in a minute.';
 }
 

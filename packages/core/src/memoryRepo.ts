@@ -1,6 +1,6 @@
 import { MAX_TRACE_DEPTH, walkLinks, type MilesRepository } from './repo.js';
 import { seedRecords, type SeedData } from './seed.js';
-import type { ChangeRequest, MemoryRecord, Project, ProjectRole, RecordKind, TraceRow, User } from './types.js';
+import type { ChangeRequest, Link, MemoryRecord, Project, ProjectRole, RecordKind, TraceRow, User } from './types.js';
 
 /** In-memory project memory for tests and local development. */
 export class MemoryRepository implements MilesRepository {
@@ -44,6 +44,10 @@ export class MemoryRepository implements MilesRepository {
 
   async getRecord(id: string): Promise<MemoryRecord | null> {
     return this.records.get(id) ?? null;
+  }
+
+  async getLinks(id: string): Promise<Link[]> {
+    return this.seed.links.filter((l) => l.from === id || l.to === id);
   }
 
   async traceImpact(projectId: string, requirementId: string, maxDepth = MAX_TRACE_DEPTH): Promise<TraceRow[]> {

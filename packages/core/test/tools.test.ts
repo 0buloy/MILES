@@ -34,6 +34,17 @@ describe('model tools', () => {
     await expect(runModelTool(makeDeps(), caller('arjun'), 'list_records', { projectId: 'PHX', kind: 'lesson' })).rejects.toBeInstanceOf(ToolInputError);
   });
 
+  it('shows what a task comes from, so Miles can say why it exists', async () => {
+    const out = (await runModelTool(makeDeps(), caller('arjun'), 'get_record', { id: 'TSK-PHX-04' })) as {
+      id: string;
+      linkedFrom: Array<{ id: string; linkType: string }>;
+      linksTo: Array<{ id: string; linkType: string }>;
+    };
+    expect(out.id).toBe('TSK-PHX-04');
+    expect(out.linkedFrom).toEqual([expect.objectContaining({ id: 'REQ-PHX-04', linkType: 'implemented_by' })]);
+    expect(out.linksTo.map((l) => l.id).sort()).toEqual(['RSK-PHX-01', 'TSK-PHX-06']);
+  });
+
   it('refuses people who are not set up', async () => {
     await expect(runModelTool(makeDeps(), { aadObjectId: 'stranger' }, 'list_my_projects', {})).rejects.toBeInstanceOf(AccessDeniedError);
   });

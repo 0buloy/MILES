@@ -1,6 +1,6 @@
 import sql from 'mssql';
 import { MAX_TRACE_DEPTH, type MilesRepository } from './repo.js';
-import type { ChangeRequest, MemoryRecord, Project, ProjectRole, RecordKind, TraceRow, User } from './types.js';
+import type { ChangeRequest, Link, MemoryRecord, Project, ProjectRole, RecordKind, TraceRow, User } from './types.js';
 
 /**
  * The impact trace: walk outgoing links from a requirement, staying inside the project,
@@ -153,6 +153,12 @@ export class SqlRepository implements MilesRepository {
   async getRecord(id: string): Promise<MemoryRecord | null> {
     const r = await this.req().input('id', sql.NVarChar(64), id).query<RecordRow>('SELECT * FROM Record WHERE Id = @id');
     return r.recordset[0] ? toRecord(r.recordset[0]) : null;
+  }
+
+  async getLinks(id: string): Promise<Link[]> {
+    const r = await this.req().input('id', sql.NVarChar(64), id)
+      .query<{ FromId: string; ToId: string; LinkType: Link['type'] }>('SELECT FromId, ToId, LinkType FROM Link WHERE FromId = @id OR ToId = @id ORDER BY LinkType, FromId, ToId');
+    return r.recordset.map((l) => ({ from: l.FromId, to: l.ToId, type: l.LinkType }));
   }
 
   async traceImpact(projectId: string, requirementId: string, maxDepth = MAX_TRACE_DEPTH): Promise<TraceRow[]> {

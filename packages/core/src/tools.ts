@@ -45,11 +45,12 @@ const modelTools = {
   },
   list_records: {
     description:
-      'List the decisions, tasks or risks (or requirements) of a project, with status and source. Use it for questions like "what are the open risks" or "which decisions were made".',
+      'List the decisions, tasks or risks (or requirements) of a project, with status and source. Use it for questions like "what are the open risks" or "which decisions were made". Not for lessons: use search_project_knowledge for lessons.',
     input: z.object({ projectId, kind: z.enum(['requirement', 'decision', 'task', 'risk']) }),
   },
   get_record: {
-    description: 'Get one requirement, decision, task, risk or lesson by ID.',
+    description:
+      'Get one requirement, decision, task, risk or lesson by ID, with its links: linkedFrom shows what points to it (e.g. the requirement a task implements, the decision behind it), linksTo what it points to. Use it to explain why a task exists.',
     input: z.object({ id: recordId }),
   },
   propose_change: {
@@ -161,7 +162,16 @@ export async function runModelTool(deps: ToolDeps, caller: Caller, name: string,
       const rec = await deps.repo.getRecord(a.id);
       if (!rec) throw new ToolInputError(`No record ${a.id}.`);
       assertRead(who, rec.projectId);
-      return rec;
+      const describe = async (otherId: string, type: string) => {
+        const other = await deps.repo.getRecord(otherId);
+        // Lessons are shared; anything else must be in a project the caller can read.
+        if (!other || (other.kind !== 'lesson' && !readable.includes(other.projectId))) return null;
+        return { id: other.id, kind: other.kind, title: other.title, source: other.source, linkType: type };
+      };
+      const links = await deps.repo.getLinks(rec.id);
+      const linkedFrom = (await Promise.all(links.filter((l) => l.to === rec.id).map((l) => describe(l.from, l.type)))).filter((x) => x !== null);
+      const linksTo = (await Promise.all(links.filter((l) => l.from === rec.id).map((l) => describe(l.to, l.type)))).filter((x) => x !== null);
+      return { ...rec, linkedFrom, linksTo };
     }
     case 'propose_change': {
       const a = parse(modelTools.propose_change.input, args);
