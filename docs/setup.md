@@ -1,8 +1,8 @@
 # Setting up Miles (milestone 1)
 
-> Paused mid-deployment: see [resume.md](resume.md) for the current state and next steps.
+> See [resume.md](resume.md) for the current state and next steps.
 
-Milestone 1 is the **change-impact** feature end to end in Microsoft Teams, on synthetic Phoenix and Unicorn data.
+Milestone 1 is the **change-impact** feature end to end in Microsoft Teams, on synthetic Phoenix and Unicorn data. The **kickoff with past lessons** feature runs on the same deployment.
 
 ## What runs where
 
@@ -72,6 +72,26 @@ As Maya, in a chat with Miles:
 > Contoso emailed phoenix@contoso.example: "Please add single sign-on before go-live." What does it affect?
 
 Expected: Miles matches **REQ-PHX-04**, explains 3 tasks, 1 risk and 1 earlier decision with sources, and sends a card. Confirm the requirement, then **Approve**: a Planner task is created and the approval is recorded. As Arjun, the same question gets the same answer with no Approve button.
+
+### Kickoff with past lessons
+Project Unicorn starts with no records, only its proposal and bill of materials (`knowledge/unicorn/`). As Maya:
+> Kick off Project Unicorn from its proposal and bill of materials.
+
+Expected:
+- Miles answers with counts and names lesson **LES-001** (from Project Phoenix).
+- A card lists the drafted requirements, prerequisites, tasks and risks. Each has a tick box, the reason it exists and its source.
+- The firewall prerequisite is marked "From lesson LES-001 (Project Phoenix)" and is due two weeks before the first installation.
+- Untick anything you don't want, then press **Approve selected**. The records get IDs (REQ-UNI-01, PRE-UNI-01, TSK-UNI-01, …), and each task and prerequisite becomes a Planner task in the Unicorn plan. Its notes say why it exists, with sources.
+- Arjun can't start a kickoff or approve one.
+- Afterwards, "Why does PRE-UNI-01 exist?" answers with the task it blocks and the lesson.
+
+To run the demo again, reset Unicorn. This deletes its records, drafts and the Planner tasks Miles made for them:
+```bash
+curl -X POST "$TOOLS_URL/api/setup/reset-kickoff" -H "x-functions-key: $MASTER" -H 'Content-Type: application/json' -d '{"projectId":"UNI"}'
+```
+The endpoint refuses projects with seeded records, so Phoenix can't be wiped.
+
+Schema changes after the base schema are run-once files in `db/migrations/`. `setup/migrate`, which `deploy.sh` runs, applies any that are new and records them in the `SchemaMigration` table.
 
 ## Run locally (no Azure)
 ```bash

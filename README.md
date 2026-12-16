@@ -68,11 +68,11 @@ Maya, a project manager at Contoso, runs two projects, Phoenix and Unicorn. Arju
 | [`MILES_HANDOFF.md`](MILES_HANDOFF.md) | Handoff note: decisions, rules, status and next steps. Read this first. |
 | [`docs/setup.md`](docs/setup.md) | How to set up and deploy milestone 1, with the cost table |
 | [`docs/resume.md`](docs/resume.md) | Where the build was paused and what to do next |
-| [`packages/core/`](packages/core/) | Project memory, impact trace, role-checked tools, agent loop, Teams cards |
+| [`packages/core/`](packages/core/) | Project memory, impact trace, kickoff drafts, role-checked tools, agent loop, Teams cards |
 | [`apps/bot/`](apps/bot/) | Microsoft Teams bot (Microsoft 365 Agents SDK) |
 | [`apps/functions/`](apps/functions/) | Miles tools on Azure Functions, plus admin setup endpoints |
 | [`infra/`](infra/) | Bicep for all Azure resources, and a budget with alerts |
-| [`db/`](db/) | Azure SQL schema and synthetic seed (`seed/phoenix-unicorn.json` is the source) |
+| [`db/`](db/) | Azure SQL schema, run-once migrations and synthetic seed (`seed/phoenix-unicorn.json` is the source) |
 | [`knowledge/`](knowledge/) | Synthetic project documents and approved lessons |
 | [`appPackage/`](appPackage/) | Microsoft Teams app manifest template and generic icons |
 | [`scripts/`](scripts/) | Bundle, deploy, Teams package, seed generation |
@@ -84,9 +84,10 @@ The concept brief (PDF and DOCX), the video and its captions are kept in the han
 
 ## Build status
 
-Milestone 1, change-impact analysis, is in progress:
-- **Built and tested locally:** all code; `npm test` covers the trace, role checks, approval gating, prompt-injection cases and the bot endpoint.
-- **Deployed and paused:** Azure resources and the demo tenant are set up; the apps are stopped until work resumes. See [docs/resume.md](docs/resume.md) for what is left.
+- **Feature 1, change impact:** built, deployed and tested live (10 of 10 end-to-end cases).
+- **Feature 2, kickoff with past lessons:** built, deployed and tested live (6 of 6 cases). A project manager asks Miles to kick off a project. Miles drafts requirements, prerequisites, tasks and risks from the proposal and bill of materials, adds prerequisites from approved lessons, and shows them on a card with a tick box per item. On Approve, the records, links and Microsoft Planner tasks are created, and each Planner task says why it exists.
+- **Feature 3, decision capture:** not built yet.
+- `npm test` covers the trace, role checks, approval gating, kickoff validation, prompt-injection cases and the bot endpoint. See [docs/resume.md](docs/resume.md) for the current state.
 - **Model:** Azure OpenAI (`gpt-4.1-mini`) in a Microsoft Foundry resource, billed per token to the Azure subscription and called with managed identity (no key). `MODEL_PROVIDER=openai` switches to the OpenAI API.
 
 ```bash
