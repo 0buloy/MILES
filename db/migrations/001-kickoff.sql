@@ -8,7 +8,8 @@ DECLARE @ck sysname = (
   JOIN sys.columns c ON c.object_id = cc.parent_object_id AND c.column_id = cc.parent_column_id
   WHERE cc.parent_object_id = OBJECT_ID(N'dbo.Record') AND c.name = N'Kind'
 );
-IF @ck IS NOT NULL EXEC (N'ALTER TABLE Record DROP CONSTRAINT ' + QUOTENAME(@ck));
+DECLARE @drop nvarchar(400) = N'ALTER TABLE Record DROP CONSTRAINT ' + QUOTENAME(@ck);
+IF @ck IS NOT NULL EXEC sp_executesql @drop;
 ALTER TABLE Record ADD CONSTRAINT CK_Record_Kind CHECK (Kind IN ('requirement', 'decision', 'prerequisite', 'task', 'risk', 'lesson'));
 ALTER TABLE Record ADD DueDate date NULL;
 
