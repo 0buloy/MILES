@@ -23,11 +23,17 @@ export function modelConfigFromEnv(env: Env = process.env): ModelConfig {
   if (provider !== 'openai' && provider !== 'azure') throw new Error('MODEL_PROVIDER must be openai or azure.');
   return {
     provider,
-    apiKey: need(env, 'MODEL_API_KEY'),
+    // Azure: no key means Microsoft Entra ID sign-in (the app's managed identity).
+    ...(provider === 'openai' ? { apiKey: need(env, 'MODEL_API_KEY') } : env.MODEL_API_KEY ? { apiKey: env.MODEL_API_KEY } : {}),
     model: env.MODEL_NAME ?? 'gpt-4.1-mini',
     embeddingModel: env.EMBEDDING_MODEL ?? 'text-embedding-3-small',
     ...(env.MODEL_ENDPOINT ? { endpoint: env.MODEL_ENDPOINT } : {}),
   };
+}
+
+/** True when settings are present for a model: an OpenAI key, or an Azure endpoint (key optional). */
+export function modelConfigured(env: Env = process.env): boolean {
+  return (env.MODEL_PROVIDER ?? 'openai') === 'azure' ? !!env.MODEL_ENDPOINT : !!env.MODEL_API_KEY;
 }
 
 export function modelFromEnv(env: Env = process.env): ModelClient {

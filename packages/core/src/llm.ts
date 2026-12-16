@@ -1,3 +1,4 @@
+import { DefaultAzureCredential, getBearerTokenProvider, type TokenCredential } from '@azure/identity';
 import OpenAI from 'openai';
 import type { Embedder } from './knowledge.js';
 
@@ -41,18 +42,31 @@ export interface ModelClient {
 export interface ModelConfig {
   /** `openai`: api.openai.com. `azure`: a Microsoft Foundry deployment's OpenAI-compatible v1 endpoint. */
   provider: 'openai' | 'azure';
-  apiKey: string;
+  /** Required for `openai`. For `azure`, omit it to sign in with Microsoft Entra ID (managed identity in Azure). */
+  apiKey?: string;
   model: string;
   embeddingModel: string;
   /** For `azure`: e.g. https://<resource>.openai.azure.com — `/openai/v1/` is appended. */
   endpoint?: string;
 }
 
-export function createOpenAIClient(config: ModelConfig): OpenAI {
+export const AZURE_AI_SCOPE = 'https://cognitiveservices.azure.com/.default';
+
+/** Returns a fresh Microsoft Entra ID access token each time it is called (the token provider caches and renews). */
+export type TokenSource = () => Promise<string>;
+
+export function entraTokenSource(credential: TokenCredential = new DefaultAzureCredential()): TokenSource {
+  return getBearerTokenProvider(credential, AZURE_AI_SCOPE);
+}
+
+export function createOpenAIClient(config: ModelConfig, tokenSource?: TokenSource): OpenAI {
   if (config.provider === 'azure') {
     if (!config.endpoint) throw new Error('MODEL_ENDPOINT is required when MODEL_PROVIDER=azure');
-    return new OpenAI({ apiKey: config.apiKey, baseURL: `${config.endpoint.replace(/\/$/, '')}/openai/v1/` });
+    const baseURL = `${config.endpoint.replace(/\/$/, '')}/openai/v1/`;
+    // No key: the Azure OpenAI v1 endpoint accepts a Microsoft Entra ID bearer token in its place.
+    return new OpenAI({ apiKey: config.apiKey ?? tokenSource ?? entraTokenSource(), baseURL });
   }
+  if (!config.apiKey) throw new Error('MODEL_API_KEY is required when MODEL_PROVIDER=openai');
   return new OpenAI({ apiKey: config.apiKey });
 }
 

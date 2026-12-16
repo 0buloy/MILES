@@ -87,7 +87,7 @@ The concept brief (PDF and DOCX), the video and its captions are kept in the han
 Milestone 1, change-impact analysis, is in progress:
 - **Built and tested locally:** all code; `npm test` covers the trace, role checks, approval gating, prompt-injection cases and the bot endpoint.
 - **Deployed and paused:** Azure resources and the demo tenant are set up; the apps are stopped until work resumes. See [docs/resume.md](docs/resume.md) for what is left.
-- **Model:** currently the OpenAI API. Setting `MODEL_PROVIDER=azure` points the same code at a Microsoft Foundry deployment.
+- **Model:** Azure OpenAI (`gpt-4.1-mini`) in a Microsoft Foundry resource, billed per token to the Azure subscription and called with managed identity (no key). `MODEL_PROVIDER=openai` switches to the OpenAI API.
 
 ```bash
 npm install

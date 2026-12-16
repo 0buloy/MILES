@@ -17,14 +17,27 @@ param botAppId string
 @description('Tenant ID of the Microsoft 365 tenant that holds the app registration and Microsoft Teams.')
 param m365TenantId string
 
-@description('Object ID of the person deploying, given Key Vault Secrets Officer to add the OpenAI key and bot secret.')
+@description('Object ID of the person deploying, given Key Vault Secrets Officer to add the bot secret (and the OpenAI key if modelProvider is openai).')
 param deployerObjectId string
 
-@description('Model used by the agent (OpenAI API).')
+@description('azure: Azure OpenAI models in a Microsoft Foundry resource, billed to this subscription, signed in with managed identity (no key). openai: the OpenAI API with a key in Key Vault (openai-api-key).')
+@allowed(['azure', 'openai'])
+param modelProvider string = 'azure'
+
+@description('Model used by the agent. For azure it is also the deployment name.')
 param modelName string = 'gpt-4.1-mini'
 
-@description('Embedding model for knowledge search.')
+@description('Version of modelName to deploy (azure only).')
+param modelVersion string = '2025-04-14'
+
+@description('Embedding model for knowledge search. For azure it is also the deployment name.')
 param embeddingModel string = 'text-embedding-3-small'
+
+@description('Version of embeddingModel to deploy (azure only).')
+param embeddingVersion string = '1'
+
+@description('Rate limit for each model deployment, in thousands of tokens per minute. Pay-per-token: this costs nothing by itself.')
+param modelCapacity int = 30
 
 @description('Azure AI Search tier. Only one free service is allowed per subscription.')
 @allowed(['free', 'basic'])
@@ -55,17 +68,35 @@ var names = {
   funcPlan: '${prefix}-funcplan-${suffix}'
   funcApp: '${prefix}-tools-${suffix}'
   bot: '${prefix}-bot-${suffix}'
+  foundry: '${prefix}-foundry-${suffix}'
 }
 var tags = { project: 'miles', data: 'synthetic' }
 
 // Built-in role definition IDs
 var roles = {
+  openAiUser: '5e0bd9bd-7b93-4f28-af87-19fc36ad61bd'
   kvSecretsUser: '4633458b-17de-408a-b874-0445c86b69e6'
   kvSecretsOfficer: 'b86a8fe4-44ce-4948-aee5-eccb2c155cd7'
   blobOwner: 'b7e6dc6d-f1e8-4753-8033-0f276bb0955b'
   queueContributor: '974c5e8b-45b9-4653-ba55-5f855dd0fb88'
   tableContributor: '0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3'
 }
+
+// Model settings shared by the tools and the bot.
+var useAzureModels = modelProvider == 'azure'
+var modelSettings = useAzureModels
+  ? [
+      { name: 'MODEL_PROVIDER', value: 'azure' }
+      { name: 'MODEL_ENDPOINT', value: 'https://${names.foundry}.openai.azure.com' }
+      { name: 'MODEL_NAME', value: modelName }
+      { name: 'EMBEDDING_MODEL', value: embeddingModel }
+    ]
+  : [
+      { name: 'MODEL_PROVIDER', value: 'openai' }
+      { name: 'MODEL_NAME', value: modelName }
+      { name: 'EMBEDDING_MODEL', value: embeddingModel }
+      { name: 'MODEL_API_KEY', value: '@Microsoft.KeyVault(${kvRef}openai-api-key)' }
+    ]
 
 // ---------- Monitoring (daily cap protects the credit) ----------
 resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
@@ -175,7 +206,7 @@ resource funcApp 'Microsoft.Web/sites@2024-04-01' = {
     }
     siteConfig: {
       minTlsVersion: '1.2'
-      appSettings: [
+      appSettings: concat([
         { name: 'AzureWebJobsStorage__accountName', value: storage.name }
         { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: insights.properties.ConnectionString }
         { name: 'MILES_DATA', value: 'azure' }
@@ -184,14 +215,10 @@ resource funcApp 'Microsoft.Web/sites@2024-04-01' = {
         { name: 'SEARCH_ENDPOINT', value: 'https://${search.name}.search.windows.net' }
         { name: 'SEARCH_INDEX', value: 'miles-knowledge' }
         { name: 'SEARCH_API_KEY', value: '@Microsoft.KeyVault(${kvRef}search-api-key)' }
-        { name: 'MODEL_PROVIDER', value: 'openai' }
-        { name: 'MODEL_NAME', value: modelName }
-        { name: 'EMBEDDING_MODEL', value: embeddingModel }
-        { name: 'MODEL_API_KEY', value: '@Microsoft.KeyVault(${kvRef}openai-api-key)' }
         { name: 'GRAPH_TENANT_ID', value: m365TenantId }
         { name: 'GRAPH_CLIENT_ID', value: botAppId }
         { name: 'GRAPH_CLIENT_SECRET', value: '@Microsoft.KeyVault(${kvRef}bot-client-secret)' }
-      ]
+      ], modelSettings)
     }
   }
 }
@@ -261,7 +288,7 @@ resource botApp 'Microsoft.Web/sites@2024-04-01' = {
       appCommandLine: 'node index.mjs'
       minTlsVersion: '1.2'
       ftpsState: 'Disabled'
-      appSettings: [
+      appSettings: concat([
         { name: 'SCM_DO_BUILD_DURING_DEPLOYMENT', value: 'false' }
         { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: insights.properties.ConnectionString }
         { name: 'clientId', value: botAppId }
@@ -269,10 +296,7 @@ resource botApp 'Microsoft.Web/sites@2024-04-01' = {
         { name: 'clientSecret', value: '@Microsoft.KeyVault(${kvRef}bot-client-secret)' }
         { name: 'TOOLS_URL', value: 'https://${funcApp.properties.defaultHostName}' }
         { name: 'TOOLS_KEY', value: '@Microsoft.KeyVault(${kvRef}tools-key)' }
-        { name: 'MODEL_PROVIDER', value: 'openai' }
-        { name: 'MODEL_NAME', value: modelName }
-        { name: 'MODEL_API_KEY', value: '@Microsoft.KeyVault(${kvRef}openai-api-key)' }
-      ]
+      ], modelSettings)
     }
   }
 }
@@ -300,6 +324,44 @@ resource teamsChannel 'Microsoft.BotService/botServices/channels@2022-09-15' = {
   properties: {
     channelName: 'MsTeamsChannel'
     properties: { isEnabled: true }
+  }
+}
+
+// ---------- Microsoft Foundry (Azure OpenAI) models, pay per token ----------
+resource foundry 'Microsoft.CognitiveServices/accounts@2024-10-01' = if (useAzureModels) {
+  name: names.foundry
+  location: location
+  tags: tags
+  kind: 'AIServices'
+  sku: { name: 'S0' }
+  identity: { type: 'SystemAssigned' }
+  properties: {
+    customSubDomainName: names.foundry
+    // Keyless: only Microsoft Entra ID (the apps' managed identities) can call the models.
+    disableLocalAuth: true
+    publicNetworkAccess: 'Enabled'
+  }
+}
+
+resource chatDeployment 'Microsoft.CognitiveServices/accounts/deployments@2024-10-01' = if (useAzureModels) {
+  parent: foundry
+  name: modelName
+  sku: { name: 'GlobalStandard', capacity: modelCapacity }
+  properties: {
+    model: { format: 'OpenAI', name: modelName, version: modelVersion }
+    versionUpgradeOption: 'OnceNewDefaultVersionAvailable'
+  }
+}
+
+resource embeddingDeployment 'Microsoft.CognitiveServices/accounts/deployments@2024-10-01' = if (useAzureModels) {
+  parent: foundry
+  name: embeddingModel
+  // One deployment at a time per account.
+  dependsOn: [chatDeployment]
+  sku: { name: 'GlobalStandard', capacity: modelCapacity }
+  properties: {
+    model: { format: 'OpenAI', name: embeddingModel, version: embeddingVersion }
+    versionUpgradeOption: 'OnceNewDefaultVersionAvailable'
   }
 }
 
@@ -340,6 +402,18 @@ resource deployerVault 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   properties: { principalId: deployerObjectId, principalType: 'User', roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.kvSecretsOfficer) }
 }
 
+resource funcModels 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (useAzureModels) {
+  scope: foundry
+  name: guid(foundry.id, funcApp.id, roles.openAiUser)
+  properties: { principalId: funcApp.identity.principalId, principalType: 'ServicePrincipal', roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.openAiUser) }
+}
+
+resource botModels 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (useAzureModels) {
+  scope: foundry
+  name: guid(foundry.id, botApp.id, roles.openAiUser)
+  properties: { principalId: botApp.identity.principalId, principalType: 'ServicePrincipal', roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.openAiUser) }
+}
+
 output botAppName string = botApp.name
 output botEndpoint string = 'https://${botApp.properties.defaultHostName}/api/messages'
 output toolsAppName string = funcApp.name
@@ -347,3 +421,5 @@ output toolsUrl string = 'https://${funcApp.properties.defaultHostName}'
 output keyVaultName string = vault.name
 output searchName string = search.name
 output sqlServer string = sqlServer.properties.fullyQualifiedDomainName
+output modelProvider string = modelProvider
+output modelEndpoint string = useAzureModels ? 'https://${names.foundry}.openai.azure.com' : ''

@@ -85,7 +85,7 @@ export function createMilesApp(deps: BotDeps): AgentApplication<AppState> {
       return;
     }
     if (!deps.model) {
-      await context.sendActivity('My language model is not configured yet. Ask an admin to set MODEL_API_KEY.');
+      await context.sendActivity('My language model is not configured yet. Ask an admin to set the model settings (see docs/setup.md).');
       return;
     }
     await context.sendActivity(Activity.fromObject({ type: ActivityTypes.Typing }));

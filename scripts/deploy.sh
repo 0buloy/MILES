@@ -9,8 +9,8 @@
 #           SQL_LOCATION=eastasia (if LOCATION is not accepting new Azure SQL servers).
 #
 # Secrets are never printed. Keys created by Azure go straight into Key Vault.
-# Before Miles can answer, add two Key Vault secrets in the Azure portal (see docs/setup.md):
-#   openai-api-key, bot-client-secret
+# Before Miles can answer, add the Key Vault secret bot-client-secret in the Azure portal (see docs/setup.md).
+# The models are Azure OpenAI in this subscription (keyless). With MODEL_PROVIDER=openai, also add openai-api-key.
 set -euo pipefail
 
 : "${RG:?set RG}" "${LOCATION:?set LOCATION}" "${BOT_APP_ID:?set BOT_APP_ID}" "${M365_TENANT_ID:?set M365_TENANT_ID}"
@@ -25,11 +25,15 @@ step "Provision infrastructure (infra/main.bicep)"
 DEPLOYER=$(az ad signed-in-user show --query id -o tsv)
 OUT=$(az deployment group create -g "$RG" -n miles -f infra/main.bicep \
   -p botAppId="$BOT_APP_ID" m365TenantId="$M365_TENANT_ID" deployerObjectId="$DEPLOYER" \
-  ${BOT_LOCATION:+botLocation="$BOT_LOCATION"} ${BOT_PLAN_SKU:+botPlanSku="$BOT_PLAN_SKU"} ${SQL_LOCATION:+sqlLocation="$SQL_LOCATION"} \
+  ${MODEL_PROVIDER:+modelProvider="$MODEL_PROVIDER"} ${BOT_LOCATION:+botLocation="$BOT_LOCATION"} ${BOT_PLAN_SKU:+botPlanSku="$BOT_PLAN_SKU"} ${SQL_LOCATION:+sqlLocation="$SQL_LOCATION"} \
   --query properties.outputs -o json)
 out() { jq -r ".$1.value" <<<"$OUT"; }
 BOT_APP=$(out botAppName); TOOLS_APP=$(out toolsAppName); TOOLS_URL=$(out toolsUrl); KV=$(out keyVaultName)
 echo "bot: $BOT_APP  tools: $TOOLS_APP  vault: $KV"
+
+step "Start the apps (they may have been stopped to pause billing)"
+az functionapp start -g "$RG" -n "$TOOLS_APP" -o none
+az webapp start -g "$RG" -n "$BOT_APP" -o none
 
 step "Bundle"
 node scripts/bundle.mjs
@@ -56,7 +60,7 @@ step "Database schema and synthetic seed"
 MASTER=$(az functionapp keys list -g "$RG" -n "$TOOLS_APP" --query masterKey -o tsv)
 curl -fsS -X POST "$TOOLS_URL/api/setup/migrate" -H "x-functions-key: $MASTER"; echo
 
-if az keyvault secret show --vault-name "$KV" -n openai-api-key --query id -o none 2>/dev/null; then
+if [ "$(out modelProvider)" = "azure" ] || az keyvault secret show --vault-name "$KV" -n openai-api-key --query id -o none 2>/dev/null; then
   step "Index knowledge into Azure AI Search"
   curl -fsS -X POST "$TOOLS_URL/api/setup/index" -H "x-functions-key: $MASTER"; echo
 else

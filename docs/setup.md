@@ -15,7 +15,7 @@ Milestone 1 is the **change-impact** feature end to end in Microsoft Teams, on s
 | Bot registration | Azure Bot Service + Teams channel | F0 | $0 |
 | Secrets | Key Vault | Standard | cents |
 | Monitoring | Application Insights / Log Analytics | 0.5 GB/day cap | ~$0 |
-| Model | OpenAI API (`gpt-4.1-mini`, `text-embedding-3-small`) | pay per token | billed by OpenAI, not Azure |
+| Models | Azure OpenAI in a Microsoft Foundry resource: `gpt-4.1-mini` and `text-embedding-3-small`, Global Standard | pay per token (about $0.40 / $1.60 per million input / output tokens; embeddings about $0.02 per million) | cents for a demo; roughly $0.002–0.005 per question |
 
 These are estimates for demo use. `infra/budget.bicep` adds email alerts at about $50, $100 and $140.
 
@@ -41,12 +41,14 @@ Then the budget (your email is passed here, never stored in the repo):
 az deployment sub create -l <region> -f infra/budget.bicep -p contactEmail=<your email>
 ```
 
-### 3. Two secrets, added by you in the Azure portal
+### 3. One secret, added by you in the Azure portal
 Key Vault `miles-kv-…` → **Secrets** → **Generate/Import**:
-- `openai-api-key`: your OpenAI API key
 - `bot-client-secret`: a client secret of the Miles app registration
 
-Then re-run `scripts/deploy.sh` once, so it indexes the knowledge documents.
+The models need no key: the tools and the bot call them with their managed identities (role *Cognitive Services OpenAI User*), and the Foundry resource has key access turned off.
+To use the OpenAI API instead, deploy with `MODEL_PROVIDER=openai` and also add `openai-api-key`.
+
+Then re-run `scripts/deploy.sh` once, so it restarts the apps with the secret and indexes the knowledge documents.
 
 ### 4. Demo tenant: users, teams, plans
 With the Functions app's master key (`az functionapp keys list`, never printed or committed):
@@ -75,11 +77,15 @@ Expected: Miles matches **REQ-PHX-04**, explains 3 tasks, 1 risk and 1 earlier d
 ```bash
 npm install
 npm test
+# with an OpenAI key:
 MILES_DATA=memory MODEL_API_KEY=<key> npm run dev -w @miles/bot
+# or with the Azure OpenAI models, signed in with `az login` and given Cognitive Services OpenAI User on the Foundry resource:
+MILES_DATA=memory MODEL_PROVIDER=azure MODEL_ENDPOINT=https://<foundry>.openai.azure.com npm run dev -w @miles/bot
 ```
 
 ## Known limits of milestone 1
 - The bot calls the tools with a function key. Moving to the bot's managed identity (Microsoft Entra auth on the Functions app) is planned.
 - The tools app's managed identity is the Azure SQL Microsoft Entra admin, so the database can be set up without a SQL client. Later: a contained user with read/write only, and a group as admin.
 - Conversation state is kept in memory, so it resets when the bot restarts. F1 also has cold starts; switch the plan to B1 (about $13/month) for demo day if they get in the way.
-- With the OpenAI API, the agent loop runs in the bot's code rather than in Microsoft Foundry Agent Service. Setting `MODEL_PROVIDER=azure` and `MODEL_ENDPOINT` points the same code at a Microsoft Foundry deployment.
+- The models run in Microsoft Foundry, but the agent loop (tool calling with the Responses API) runs in the bot's code rather than in Foundry Agent Service.
+- The model deployments use Global Standard, which may process prompts in any Azure region. Fine for synthetic data; use a regional deployment for real customer data.
