@@ -5,7 +5,9 @@ import { ClientSecretCredential } from '@azure/identity';
 import {
   applySetup,
   createOpenAIClient,
+  GraphChannelReader,
   GraphClient,
+  GraphError,
   GraphPlannerClient,
   indexKnowledge,
   installMilesApp,
@@ -173,6 +175,40 @@ app.http('adminResetKickoff', {
         plannerDeleted++;
       }
       return { projectId, records, plannerDeleted };
+    });
+  },
+});
+
+/**
+ * Checks that Miles may read each project team's General channel (decision capture).
+ * Returns the channel ID and how many recent messages it can read; never the messages themselves.
+ */
+app.http('adminCheckChannels', {
+  methods: ['POST'],
+  authLevel: 'admin',
+  route: 'setup/check-channels',
+  handler: async (req: HttpRequest) => {
+    // Channel IDs come from "Get link to channel" in Teams; without one, the General channel is looked up
+    // (that lookup needs a channel-read Graph permission Miles does not normally have).
+    const body = z.object({ channels: z.record(id, z.string().regex(/^19:[A-Za-z0-9_.@-]{1,200}$/)).optional() }).safeParse(await req.json().catch(() => ({})));
+    if (!body.success) return { status: 400, jsonBody: { ok: false, error: z.prettifyError(body.error) } };
+    return guard(async () => {
+      const graph = graphClient();
+      const reader = new GraphChannelReader(graph);
+      const projects = await new SqlSetupStore(cfg()).loadProjects();
+      const out: Record<string, unknown> = {};
+      for (const [projectId, p] of Object.entries(projects)) {
+        if (!p.groupId) continue;
+        try {
+          const given = body.data.channels?.[projectId];
+          const channelId = given ?? (await graph.request<{ id: string }>('GET', `/teams/${p.groupId}/primaryChannel?$select=id`)).body.id;
+          const messages = await reader.read({ teamGroupId: p.groupId, channelId }, { days: 30 });
+          out[projectId] = { teamGroupId: p.groupId, channelId, readable: true, recentMessages: messages.length };
+        } catch (err) {
+          out[projectId] = { readable: false, error: err instanceof GraphError ? `${err.status} ${err.body.slice(0, 300)}` : (err as Error).message };
+        }
+      }
+      return out;
     });
   },
 });

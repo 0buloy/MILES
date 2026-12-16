@@ -30,6 +30,7 @@ App registrations → **Miles → API permissions → + Add a permission → Mic
 | `TeamMember.ReadWriteNonOwnerRole.All` | Add Lena and Arjun to the teams | Remove after setup |
 | `AppCatalog.Read.All` | Find the uploaded Miles app | Remove after setup |
 | `TeamsAppInstallation.ReadWriteForTeam.All` | Add Miles to the two teams (the "Self" variant is refused: Teams does not link the uploaded app to the Miles app registration) | Remove after setup |
+| `TeamsAppInstallation.ReadWriteAndConsentForTeam.All` | Upgrade Miles in the two teams and grant the team-scoped permission to read channel messages (decision capture, app 0.2.0) | Remove after setup |
 
 Click **Grant admin consent for …** → **Yes**. Every row should now show a green tick.
 

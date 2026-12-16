@@ -1,6 +1,6 @@
 # Where we left off
 
-Miles is deployed with feature 1 (change impact), feature 2 (kickoff with past lessons) and feature 3 (decision capture; waiting for the 0.2.0 Teams app to be uploaded). It was paused on 2026-12-11 and resumed on 2026-12-16. On that day the models moved from the OpenAI API to Azure OpenAI in this subscription, and the kickoff feature was built. To pause again, stop both apps (`az functionapp stop` / `az webapp stop`). Nothing else bills while idle.
+Miles is deployed with feature 1 (change impact), feature 2 (kickoff with past lessons) and feature 3 (decision capture). It was paused on 2026-12-11 and resumed on 2026-12-16. On that day the models moved from the OpenAI API to Azure OpenAI in this subscription, and the kickoff feature was built. To pause again, stop both apps (`az functionapp stop` / `az webapp stop`). Nothing else bills while idle.
 
 ## State
 
@@ -14,9 +14,9 @@ Miles is deployed with feature 1 (change impact), feature 2 (kickoff with past l
 | Key Vault `miles-kv-ohzuoo` | Holds `bot-client-secret`, `search-api-key`, `tools-key` |
 | Azure Bot `miles-bot-ohzuoo` (F0) | Microsoft Teams channel on; single-tenant, pointing at the demo tenant's Miles app |
 | Demo tenant | Users Maya, Lena, Arjun and Sam created and licensed. Teams Project Phoenix and Project Unicorn created, each with a Planner plan. All IDs linked in Azure SQL |
-| Miles app registration | `Tasks.ReadWrite.All` plus 8 temporary setup permissions (including `TeamsAppInstallation.ReadWriteForTeam.All`, application type), all with admin consent |
+| Miles app registration | `Tasks.ReadWrite.All` plus temporary setup permissions (see [tenant-setup.md](tenant-setup.md); the latest is `TeamsAppInstallation.ReadWriteAndConsentForTeam.All`), all application type with admin consent |
 | Project Unicorn | Empty and ready for the kickoff demo: the live test's records and its 7 Planner tasks were removed with `setup/reset-kickoff` |
-| Teams app | Version 0.1.1 (manifest 1.25) uploaded to the org app catalog and installed in Project Phoenix and Project Unicorn. **Version 0.2.0** (adds the per-team permission to read channel messages, for decision capture) is built but not uploaded yet: update the app in the Teams admin center, then run `setup/install-app`. Rebuild with `scripts/make-app-package.sh <client id> miles-bot-ohzuoo.azurewebsites.net`; raise `version` before re-uploading |
+| Teams app | Version 0.1.1 (manifest 1.25) uploaded to the org app catalog and installed in Project Phoenix and Project Unicorn. **Version 0.2.0** (adds the per-team permission to read channel messages, for decision capture) uploaded on 2026-12-16 and upgraded in both teams with that permission granted (`setup/install-app`). `setup/check-channels` reports whether Miles can read each team's channel. Rebuild with `scripts/make-app-package.sh <client id> miles-bot-ohzuoo.azurewebsites.net`; raise `version` before re-uploading |
 
 ## Live end-to-end test (2026-12-16)
 The real bot code was run against the live model and the live tools: Azure Functions, Azure SQL, AI Search and Planner, with the demo users' identities. A fake Bot Service connector stood in for Teams, so Teams card rendering and Bot Service sign-in were not covered. **All 10 cases passed:**
@@ -68,7 +68,7 @@ Nothing in this table bills while idle. AI Search, the SQL free offer, F1, F0 an
 4. **Try it** as Maya and as Arjun ([setup.md → Try it](setup.md#try-it)): the change on Phoenix, then the kickoff on Unicorn.
 5. **Clean up the tenant** ([tenant-setup.md step 5](tenant-setup.md#step-5--before-the-demo)):
    - reset the passwords for Maya, Lena and Arjun;
-   - remove the 8 temporary permissions, keeping `Tasks.ReadWrite.All`;
+   - remove the temporary setup permissions listed in tenant-setup.md, keeping `Tasks.ReadWrite.All`;
    - check that security defaults are on.
 6. **Replace the exposed keys** (both were pasted in a chat):
    - create a new Miles client secret, then delete the old one;
