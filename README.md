@@ -27,7 +27,7 @@ Miles proposes; people approve. Nothing changes until the project manager taps A
 | Component | Role |
 | --- | --- |
 | Microsoft Teams app (Microsoft 365 Agents SDK, Azure Bot Service) | Chat, channels, group chats and @mentions; sends proposal cards and checks each Approve tap |
-| Microsoft Foundry Agent Service agent | Understands requests, matches changes to requirements and explains results with sources. It only proposes. |
+| Miles agent, built on Microsoft Foundry (Azure OpenAI models) | Understands requests, matches changes to requirements and explains results with sources, calling Miles's tools with the identity of the person asking. It only proposes. |
 | Azure AI Search | Knowledge index of each project's SharePoint library and a PMO-approved lessons library, filtered to the asker's projects |
 | Azure SQL | Project memory with one Link table; an impact trace is a recursive query over it |
 | Azure Functions | Miles tools: each checks the caller's role, and every write needs a recorded approval |

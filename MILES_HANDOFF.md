@@ -11,7 +11,7 @@ As of 11 December 2026. For a new Claude chat continuing the Hack to Build work.
 ## Decisions made
 - **Platform:** Microsoft Foundry (chosen over Copilot Studio). Components:
   - Teams app (Microsoft 365 Agents SDK, Azure Bot Service): chat, channels, group chats, @mentions, proposal cards, Approve checks.
-  - Foundry Agent Service agent: understands requests, matches changes to requirements, explains with sources. It proposes only.
+  - Miles agent on Microsoft Foundry (Azure OpenAI models; the agent loop runs in the bot's code): understands requests, matches changes to requirements, explains with sources. It proposes only.
   - Azure AI Search: knowledge index (project SharePoint, lessons library), filtered to the asker's projects.
   - Azure SQL: project memory with a Link table; the impact trace is a recursive query.
   - Azure Functions: tools that check the caller's role; every write needs a recorded approval.
