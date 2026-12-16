@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { app, type HttpRequest, type HttpResponseInit } from '@azure/functions';
 import { ClientSecretCredential } from '@azure/identity';
 import {
@@ -11,10 +11,12 @@ import {
   installMilesApp,
   loadKnowledgeDir,
   migrateDatabase,
+  type Migration,
   modelConfigFromEnv,
   OpenAIEmbedder,
   type SeedData,
   setupTenant,
+  SqlRepository,
   SqlSetupStore,
   sqlConfig,
 } from '@miles/core';
@@ -52,12 +54,23 @@ async function guard(fn: () => Promise<unknown>): Promise<HttpResponseInit> {
   }
 }
 
+/** db/migrations/*.sql, applied once each in file-name order. */
+function loadMigrations(): Migration[] {
+  const dir = resolve('db/migrations');
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.sql'))
+    .sort()
+    .map((f) => ({ id: f.replace(/\.sql$/, ''), sql: readFileSync(join(dir, f), 'utf8') }));
+}
+
 app.http('adminMigrate', {
   methods: ['POST'],
   authLevel: 'admin',
   route: 'setup/migrate',
   handler: () =>
-    guard(() => migrateDatabase(cfg(), readFileSync(resolve('db/schema.sql'), 'utf8'), readFileSync(resolve('db/seed.sql'), 'utf8'))),
+    guard(() =>
+      migrateDatabase(cfg(), readFileSync(resolve('db/schema.sql'), 'utf8'), readFileSync(resolve('db/seed.sql'), 'utf8'), loadMigrations()),
+    ),
 });
 
 app.http('adminSetup', {
@@ -131,4 +144,35 @@ app.http('adminInstallApp', {
       if (Object.keys(groupIds).length === 0) throw new Error('No teams recorded yet. Run setup/tenant first.');
       return installMilesApp(graphClient(), botAppId, groupIds);
     }),
+});
+
+/**
+ * Demo reset: removes what kickoffs created in a project (records, links, drafts, change requests)
+ * and the Microsoft Planner tasks Miles made for them, so the kickoff can be shown again.
+ * Refused for projects that have records in the seed, so Phoenix can never be wiped.
+ */
+app.http('adminResetKickoff', {
+  methods: ['POST'],
+  authLevel: 'admin',
+  route: 'setup/reset-kickoff',
+  handler: async (req: HttpRequest) => {
+    const parsed = z.object({ projectId: id }).safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return { status: 400, jsonBody: { ok: false, error: z.prettifyError(parsed.error) } };
+    return guard(async () => {
+      const { projectId } = parsed.data;
+      const seed = JSON.parse(readFileSync(resolve('db/seed/phoenix-unicorn.json'), 'utf8')) as SeedData;
+      if (!seed.projects.some((p) => p.id === projectId)) throw new Error(`Unknown project ${projectId}.`);
+      const seeded = [...seed.requirements, ...seed.decisions, ...seed.tasks, ...seed.risks].some((r) => r.projectId === projectId);
+      if (seeded) throw new Error(`${projectId} has seeded records; only a project that starts empty (the kickoff demo) can be reset.`);
+      const repo = await SqlRepository.connect(cfg());
+      const { records, plannerTaskIds } = await repo.resetProject(projectId).finally(() => repo.close());
+      const planner = new GraphPlannerClient(graphClient());
+      let plannerDeleted = 0;
+      for (const taskId of plannerTaskIds) {
+        await planner.deleteTask(taskId);
+        plannerDeleted++;
+      }
+      return { projectId, records, plannerDeleted };
+    });
+  },
 });

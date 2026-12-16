@@ -1,13 +1,13 @@
 import { EXPLAIN_INSTRUCTIONS, MILES_INSTRUCTIONS, quoteUntrusted } from './instructions.js';
 import type { ModelClient, ModelInput } from './llm.js';
 import { AccessDeniedError } from './roles.js';
-import { modelToolSpecs, ToolInputError } from './tools.js';
+import { modelToolSpecs, ToolInputError, type CardActionResult } from './tools.js';
 import type { Caller, ChangeRequest } from './types.js';
 
 /** Executes tools on behalf of a caller: in process (tests, local) or through Azure Functions. */
 export interface ToolExecutor {
   executeTool(caller: Caller, name: string, args: unknown): Promise<unknown>;
-  executeAction(caller: Caller, name: string, args: unknown): Promise<ChangeRequest>;
+  executeAction<T extends CardActionResult = CardActionResult>(caller: Caller, name: string, args: unknown): Promise<T>;
 }
 
 export interface AgentResult {
@@ -15,6 +15,8 @@ export interface AgentResult {
   responseId: string;
   /** Changes opened in this turn; the bot sends a confirmation card for each. */
   proposedChangeIds: string[];
+  /** Kickoff drafts stored in this turn; the bot sends a review card for each. */
+  proposedKickoffIds: string[];
   toolCalls: Array<{ name: string; ok: boolean }>;
 }
 
@@ -38,6 +40,7 @@ export async function runAgentTurn(opts: {
 }): Promise<AgentResult> {
   const tools = modelToolSpecs();
   const proposedChangeIds: string[] = [];
+  const proposedKickoffIds: string[] = [];
   const toolCalls: AgentResult['toolCalls'] = [];
   let input: ModelInput[] = [{ role: 'user', content: opts.userText }];
   let previousResponseId = opts.previousResponseId;
@@ -46,7 +49,7 @@ export async function runAgentTurn(opts: {
     const turn = await opts.model.respond({ instructions: MILES_INSTRUCTIONS, input, tools, previousResponseId });
     previousResponseId = turn.responseId;
     if (turn.calls.length === 0) {
-      return { text: turn.text, responseId: turn.responseId, proposedChangeIds, toolCalls };
+      return { text: turn.text, responseId: turn.responseId, proposedChangeIds, proposedKickoffIds, toolCalls };
     }
     input = [];
     for (const call of turn.calls) {
@@ -57,6 +60,9 @@ export async function runAgentTurn(opts: {
         toolCalls.push({ name: call.name, ok: true });
         if (call.name === 'propose_change' && output && typeof output === 'object' && 'changeId' in output) {
           proposedChangeIds.push(String((output as { changeId: unknown }).changeId));
+        }
+        if (call.name === 'propose_kickoff' && output && typeof output === 'object' && 'kickoffId' in output) {
+          proposedKickoffIds.push(String((output as { kickoffId: unknown }).kickoffId));
         }
       } catch (err) {
         output = { error: err instanceof SyntaxError ? 'Arguments were not valid JSON.' : errorMessage(err) };
@@ -69,6 +75,7 @@ export async function runAgentTurn(opts: {
     text: 'Sorry, I could not finish working that out. Please try asking in a simpler way.',
     responseId: previousResponseId ?? '',
     proposedChangeIds,
+    proposedKickoffIds,
     toolCalls,
   };
 }

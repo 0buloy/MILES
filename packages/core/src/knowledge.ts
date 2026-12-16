@@ -18,7 +18,12 @@ export interface KnowledgeChunk {
 /** Search over project documents. Every query is filtered to the projects the caller may read. */
 export interface KnowledgeSearch {
   search(query: string, projectIds: string[], top?: number): Promise<KnowledgeHit[]>;
+  /** Every chunk of one project's documents, in document order (for a kickoff, which needs all of them). */
+  documents(projectId: string, top?: number): Promise<KnowledgeChunk[]>;
 }
+
+/** The most document chunks a kickoff reads. */
+export const MAX_DOCUMENT_CHUNKS = 50;
 
 /** Turns text into vectors, e.g. with OpenAI text-embedding-3-small. */
 export interface Embedder {
@@ -90,6 +95,10 @@ export class MemoryKnowledgeSearch implements KnowledgeSearch {
       .sort((a, b) => b.score - a.score)
       .slice(0, top);
   }
+
+  async documents(projectId: string, top = MAX_DOCUMENT_CHUNKS): Promise<KnowledgeChunk[]> {
+    return this.chunks.filter((c) => c.projectId === projectId).slice(0, top);
+  }
 }
 
 interface SearchDoc {
@@ -133,6 +142,19 @@ export class AzureKnowledgeSearch implements KnowledgeSearch {
       hits.push({ ...r.document, score: r.score });
     }
     return hits;
+  }
+
+  async documents(projectId: string, top = MAX_DOCUMENT_CHUNKS): Promise<KnowledgeChunk[]> {
+    if (!/^[A-Za-z0-9_-]+$/.test(projectId)) throw new Error(`Invalid project ID: ${projectId}`);
+    const results = await this.client.search('*', {
+      filter: `projectId eq '${projectId}'`,
+      top,
+      select: ['id', 'projectId', 'title', 'content', 'source'],
+    });
+    const docs: KnowledgeChunk[] = [];
+    for await (const r of results.results) docs.push({ id: r.document.id, projectId: r.document.projectId, title: r.document.title, content: r.document.content, source: r.document.source });
+    // Chunk IDs end in their position in the file (e.g. unicorn_proposal_2), so this restores document order.
+    return docs.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
   }
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { seedRecords } from '../src/seed.js';
 import { summarizeTrace, walkLinks } from '../src/repo.js';
-import { loadSeed, makeDeps } from './helpers.js';
+import { loadSeed, makeDeps, withUnicornRecords } from './helpers.js';
 
 describe('impact trace', () => {
   it('finds the 3 tasks, 1 risk and 1 decision behind the single sign-on change (demo story)', async () => {
@@ -28,6 +28,7 @@ describe('impact trace', () => {
 
   it('never leaves the project, even when a link points elsewhere', () => {
     const seed = loadSeed();
+    withUnicornRecords(seed);
     seed.links.push({ from: 'TSK-PHX-04', to: 'TSK-UNI-01', type: 'blocks' });
     const records = new Map(seedRecords(seed).map((r) => [r.id, r]));
     const ids = walkLinks('REQ-PHX-04', 'PHX', seed.links, records).map((r) => r.record.id);

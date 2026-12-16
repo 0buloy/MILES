@@ -1,5 +1,5 @@
 {
-  "_note": "Synthetic demo data only. Contoso, Maya, Arjun and all projects are fictional.",
+  "_note": "Synthetic demo data only. Contoso, Maya, Arjun and all projects are fictional. Project Unicorn starts empty: its records come from the kickoff (feature 2).",
   "users": [
     { "id": "U-MAYA", "displayName": "Maya Chen", "alias": "maya" },
     { "id": "U-ARJUN", "displayName": "Arjun Rao", "alias": "arjun" },
@@ -22,9 +22,7 @@
     { "id": "REQ-PHX-01", "projectId": "PHX", "title": "Migrate customer records from the legacy CRM", "detail": "All active customer records move to the new portal database before go-live.", "source": "Phoenix Proposal v2, §3.1" },
     { "id": "REQ-PHX-02", "projectId": "PHX", "title": "Customer portal for order tracking", "detail": "Customers see order status, invoices and delivery dates in a web portal.", "source": "Phoenix Proposal v2, §3.2" },
     { "id": "REQ-PHX-03", "projectId": "PHX", "title": "Monthly usage reports", "detail": "Automated monthly report of portal usage for Contoso management.", "source": "Phoenix Proposal v2, §3.3" },
-    { "id": "REQ-PHX-04", "projectId": "PHX", "title": "User authentication for the customer portal", "detail": "Portal users sign in securely; account management for customer staff.", "source": "Phoenix Proposal v2, §3.4" },
-    { "id": "REQ-UNI-01", "projectId": "UNI", "title": "Install network appliances at three sites", "detail": "Rack, cable and configure appliances at the Osaka, Pune and Lyon sites.", "source": "Unicorn Proposal v1, §2.1" },
-    { "id": "REQ-UNI-02", "projectId": "UNI", "title": "Central monitoring dashboard", "detail": "One dashboard showing the health of all appliances.", "source": "Unicorn Proposal v1, §2.2" }
+    { "id": "REQ-PHX-04", "projectId": "PHX", "title": "User authentication for the customer portal", "detail": "Portal users sign in securely; account management for customer staff.", "source": "Phoenix Proposal v2, §3.4" }
   ],
   "decisions": [
     { "id": "DEC-PHX-01", "projectId": "PHX", "title": "Use local portal accounts for phase 1", "detail": "Single sign-on deferred to phase 2 to protect the go-live date.", "decidedOn": "2026-10-03", "source": "Phoenix steering meeting notes, 3 Oct 2026" },
@@ -37,14 +35,11 @@
     { "id": "TSK-PHX-04", "projectId": "PHX", "title": "Configure portal sign-in and identity provider", "status": "not started", "source": "Phoenix plan" },
     { "id": "TSK-PHX-05", "projectId": "PHX", "title": "Update portal login page", "status": "not started", "source": "Phoenix plan" },
     { "id": "TSK-PHX-06", "projectId": "PHX", "title": "User acceptance testing: sign-in", "status": "not started", "source": "Phoenix plan" },
-    { "id": "TSK-PHX-07", "projectId": "PHX", "title": "Set up monthly report job", "status": "not started", "source": "Phoenix plan" },
-    { "id": "TSK-UNI-01", "projectId": "UNI", "title": "Ship appliances to sites", "status": "not started", "source": "Unicorn plan" },
-    { "id": "TSK-UNI-02", "projectId": "UNI", "title": "On-site installation", "status": "not started", "source": "Unicorn plan" }
+    { "id": "TSK-PHX-07", "projectId": "PHX", "title": "Set up monthly report job", "status": "not started", "source": "Phoenix plan" }
   ],
   "risks": [
     { "id": "RSK-PHX-01", "projectId": "PHX", "title": "Go-live slips if the customer's identity provider access is late", "severity": "high", "source": "Phoenix risk register" },
-    { "id": "RSK-PHX-02", "projectId": "PHX", "title": "Legacy data quality lower than expected", "severity": "medium", "source": "Phoenix risk register" },
-    { "id": "RSK-UNI-01", "projectId": "UNI", "title": "Site firewall changes not ready for installation", "severity": "high", "source": "Unicorn risk register" }
+    { "id": "RSK-PHX-02", "projectId": "PHX", "title": "Legacy data quality lower than expected", "severity": "medium", "source": "Phoenix risk register" }
   ],
   "lessons": [
     { "id": "LES-001", "fromProjectId": "PHX", "title": "Confirm firewall access two weeks before installation", "detail": "On Phoenix, installers waited three days for firewall rules. Request and confirm access at least two weeks ahead.", "product": "Network appliance", "phase": "Installation", "issueType": "Prerequisite", "approvedBy": "U-SAM", "status": "approved", "source": "Lessons library, LES-001" }
@@ -60,10 +55,6 @@
     { "from": "REQ-PHX-04", "to": "TSK-PHX-05", "type": "implemented_by" },
     { "from": "REQ-PHX-04", "to": "DEC-PHX-01", "type": "decided_by" },
     { "from": "TSK-PHX-04", "to": "TSK-PHX-06", "type": "blocks" },
-    { "from": "TSK-PHX-04", "to": "RSK-PHX-01", "type": "has_risk" },
-    { "from": "REQ-UNI-01", "to": "TSK-UNI-01", "type": "implemented_by" },
-    { "from": "REQ-UNI-01", "to": "TSK-UNI-02", "type": "implemented_by" },
-    { "from": "TSK-UNI-01", "to": "TSK-UNI-02", "type": "blocks" },
-    { "from": "TSK-UNI-02", "to": "RSK-UNI-01", "type": "has_risk" }
+    { "from": "TSK-PHX-04", "to": "RSK-PHX-01", "type": "has_risk" }
   ]
 }

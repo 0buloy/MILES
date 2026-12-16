@@ -1,6 +1,20 @@
 import sql from 'mssql';
-import { MAX_TRACE_DEPTH, type MilesRepository } from './repo.js';
-import type { ChangeRequest, Link, MemoryRecord, Project, ProjectRole, RecordKind, TraceRow, User } from './types.js';
+import { allocateIds, MAX_TRACE_DEPTH, type MilesRepository } from './repo.js';
+import type {
+  ChangeRequest,
+  KickoffDraft,
+  KickoffResult,
+  Lesson,
+  Link,
+  LinkType,
+  MemoryRecord,
+  NewRecord,
+  Project,
+  ProjectRole,
+  RecordKind,
+  TraceRow,
+  User,
+} from './types.js';
 
 /**
  * The impact trace: walk outgoing links from a requirement, staying inside the project,
@@ -39,6 +53,8 @@ interface RecordRow {
   Status: string | null;
   Severity: string | null;
   DecidedOn: Date | null;
+  DueDate?: Date | null;
+  PlannerTaskId?: string | null;
 }
 
 const toRecord = (r: RecordRow): MemoryRecord => ({
@@ -51,6 +67,32 @@ const toRecord = (r: RecordRow): MemoryRecord => ({
   ...(r.Status ? { status: r.Status } : {}),
   ...(r.Severity ? { severity: r.Severity } : {}),
   ...(r.DecidedOn ? { decidedOn: r.DecidedOn.toISOString().slice(0, 10) } : {}),
+  ...(r.DueDate ? { dueDate: r.DueDate.toISOString().slice(0, 10) } : {}),
+  ...(r.PlannerTaskId ? { plannerTaskId: r.PlannerTaskId } : {}),
+});
+
+interface KickoffRow {
+  Id: string;
+  ProjectId: string;
+  Status: KickoffDraft['status'];
+  ItemsJson: string;
+  ProposedBy: string;
+  DecidedBy: string | null;
+  DecidedAt: Date | null;
+  ResultJson: string | null;
+  CreatedAt: Date;
+}
+
+const toKickoff = (r: KickoffRow): KickoffDraft => ({
+  id: r.Id,
+  projectId: r.ProjectId,
+  status: r.Status,
+  items: JSON.parse(r.ItemsJson) as KickoffDraft['items'],
+  proposedBy: r.ProposedBy,
+  decidedBy: r.DecidedBy,
+  decidedAt: r.DecidedAt ? r.DecidedAt.toISOString() : null,
+  result: r.ResultJson ? (JSON.parse(r.ResultJson) as KickoffResult) : null,
+  createdAt: r.CreatedAt.toISOString(),
 });
 
 interface ChangeRow {
@@ -107,6 +149,10 @@ export class SqlRepository implements MilesRepository {
 
   static async connect(config: sql.config): Promise<SqlRepository> {
     return new SqlRepository(await new sql.ConnectionPool(config).connect());
+  }
+
+  close(): Promise<void> {
+    return this.pool.close();
   }
 
   private req(): sql.Request {
@@ -219,6 +265,120 @@ export class SqlRepository implements MilesRepository {
     if (!r.recordset[0]) throw new Error(`Change request ${id} not found.`);
     return toChange(r.recordset[0]);
   }
+
+  async getLessons(): Promise<Lesson[]> {
+    const r = await this.req().query<{ Id: string; ProjectId: string; Title: string; Detail: string | null; Product: string | null; Phase: string | null; IssueType: string | null; Source: string }>(
+      "SELECT Id, ProjectId, Title, Detail, Product, Phase, IssueType, Source FROM Record WHERE Kind = 'lesson' AND Status = 'approved' ORDER BY Id",
+    );
+    return r.recordset.map((l) => ({
+      id: l.Id, projectId: l.ProjectId, title: l.Title, detail: l.Detail ?? '', product: l.Product ?? '', phase: l.Phase ?? '', issueType: l.IssueType ?? '', source: l.Source,
+    }));
+  }
+
+  async createKickoffDraft(d: Omit<KickoffDraft, 'id' | 'createdAt'>): Promise<KickoffDraft> {
+    const r = await this.req()
+      .input('pid', sql.NVarChar(32), d.projectId)
+      .input('status', sql.NVarChar(16), d.status)
+      .input('items', sql.NVarChar(sql.MAX), JSON.stringify(d.items))
+      .input('by', sql.NVarChar(32), d.proposedBy)
+      .query<KickoffRow>(`
+        DECLARE @id nvarchar(16) = N'KO-' + RIGHT(N'000' + CAST(NEXT VALUE FOR KickoffDraftSeq AS nvarchar(10)), 3);
+        INSERT INTO KickoffDraft (Id, ProjectId, Status, ItemsJson, ProposedBy)
+        OUTPUT inserted.*
+        VALUES (@id, @pid, @status, @items, @by);`);
+    return toKickoff(r.recordset[0]!);
+  }
+
+  async getKickoffDraft(id: string): Promise<KickoffDraft | null> {
+    const r = await this.req().input('id', sql.NVarChar(16), id).query<KickoffRow>('SELECT * FROM KickoffDraft WHERE Id = @id');
+    return r.recordset[0] ? toKickoff(r.recordset[0]) : null;
+  }
+
+  async updateKickoffDraft(id: string, patch: Partial<Pick<KickoffDraft, 'status' | 'decidedBy' | 'decidedAt' | 'result'>>): Promise<KickoffDraft> {
+    const columns: Array<[keyof typeof patch, string, sql.ISqlType | (() => sql.ISqlType), unknown]> = [
+      ['status', 'Status', sql.NVarChar(16), patch.status],
+      ['decidedBy', 'DecidedBy', sql.NVarChar(32), patch.decidedBy],
+      ['decidedAt', 'DecidedAt', sql.DateTime2, patch.decidedAt ? new Date(patch.decidedAt) : patch.decidedAt],
+      ['result', 'ResultJson', sql.NVarChar(sql.MAX), patch.result === undefined || patch.result === null ? patch.result : JSON.stringify(patch.result)],
+    ];
+    const request = this.req().input('id', sql.NVarChar(16), id);
+    const sets: string[] = [];
+    for (const [key, column, type, value] of columns) {
+      if (!(key in patch)) continue;
+      request.input(column, type, value ?? null);
+      sets.push(`${column} = @${column}`);
+    }
+    if (sets.length === 0) {
+      const current = await this.getKickoffDraft(id);
+      if (!current) throw new Error(`Kickoff ${id} not found.`);
+      return current;
+    }
+    const r = await request.query<KickoffRow>(`UPDATE KickoffDraft SET ${sets.join(', ')} OUTPUT inserted.* WHERE Id = @id`);
+    if (!r.recordset[0]) throw new Error(`Kickoff ${id} not found.`);
+    return toKickoff(r.recordset[0]);
+  }
+
+  async createRecords(projectId: string, records: NewRecord[], links: Array<{ from: string; to: string; type: LinkType }>): Promise<Record<string, string>> {
+    const tx = new sql.Transaction(this.pool);
+    await tx.begin(sql.ISOLATION_LEVEL.SERIALIZABLE);
+    try {
+      // Lock the project's records so two approvals cannot take the same IDs.
+      const existing = await new sql.Request(tx).input('pid', sql.NVarChar(32), projectId)
+        .query<{ Id: string }>('SELECT Id FROM Record WITH (UPDLOCK, HOLDLOCK) WHERE ProjectId = @pid');
+      const ids = allocateIds(projectId, records, existing.recordset.map((x) => x.Id));
+      for (const r of records) {
+        await new sql.Request(tx)
+          .input('id', sql.NVarChar(64), ids[r.ref])
+          .input('kind', sql.NVarChar(16), r.kind)
+          .input('pid', sql.NVarChar(32), projectId)
+          .input('title', sql.NVarChar(400), r.title)
+          .input('detail', sql.NVarChar(sql.MAX), r.detail ?? null)
+          .input('source', sql.NVarChar(400), r.source)
+          .input('status', sql.NVarChar(32), r.status ?? null)
+          .input('severity', sql.NVarChar(16), r.severity ?? null)
+          .input('due', sql.Date, r.dueDate ? new Date(`${r.dueDate}T00:00:00Z`) : null)
+          .query('INSERT INTO Record (Id, Kind, ProjectId, Title, Detail, Source, Status, Severity, DueDate) VALUES (@id, @kind, @pid, @title, @detail, @source, @status, @severity, @due)');
+      }
+      for (const l of links) {
+        await new sql.Request(tx)
+          .input('f', sql.NVarChar(64), ids[l.from] ?? l.from)
+          .input('t', sql.NVarChar(64), ids[l.to] ?? l.to)
+          .input('type', sql.NVarChar(32), l.type)
+          .query('INSERT INTO Link (FromId, ToId, LinkType) VALUES (@f, @t, @type)');
+      }
+      await tx.commit();
+      return ids;
+    } catch (err) {
+      await tx.rollback();
+      throw err;
+    }
+  }
+
+  async setPlannerTaskId(recordId: string, plannerTaskId: string): Promise<void> {
+    await this.req().input('id', sql.NVarChar(64), recordId).input('t', sql.NVarChar(64), plannerTaskId)
+      .query('UPDATE Record SET PlannerTaskId = @t WHERE Id = @id');
+  }
+
+  async resetProject(projectId: string): Promise<{ records: number; plannerTaskIds: string[] }> {
+    const tx = new sql.Transaction(this.pool);
+    await tx.begin();
+    try {
+      const q = () => new sql.Request(tx).input('pid', sql.NVarChar(32), projectId);
+      const planner = await q().query<{ PlannerTaskId: string }>(
+        "SELECT PlannerTaskId FROM Record WHERE ProjectId = @pid AND Kind <> 'lesson' AND PlannerTaskId IS NOT NULL",
+      );
+      const scope = "SELECT Id FROM Record WHERE ProjectId = @pid AND Kind <> 'lesson'";
+      await q().query(`DELETE FROM Link WHERE FromId IN (${scope}) OR ToId IN (${scope})`);
+      await q().query('DELETE FROM ChangeRequest WHERE ProjectId = @pid');
+      await q().query('DELETE FROM KickoffDraft WHERE ProjectId = @pid');
+      const deleted = await q().query("DELETE FROM Record WHERE ProjectId = @pid AND Kind <> 'lesson'");
+      await tx.commit();
+      return { records: deleted.rowsAffected[0] ?? 0, plannerTaskIds: planner.recordset.map((x) => x.PlannerTaskId) };
+    } catch (err) {
+      await tx.rollback();
+      throw err;
+    }
+  }
 }
 
 /** Splits a T-SQL script on `GO` lines, as sqlcmd does. */
@@ -226,28 +386,55 @@ export function splitBatches(script: string): string[] {
   return script.split(/^\s*GO\s*$/im).map((b) => b.trim()).filter(Boolean);
 }
 
+/** A run-once schema change from db/migrations/, applied in file-name order. */
+export interface Migration {
+  id: string;
+  sql: string;
+}
+
 /**
- * Creates the schema if it is missing and loads the seed if the database is empty.
+ * Creates the schema if it is missing, loads the seed if the database is empty, then applies
+ * every migration not yet recorded in SchemaMigration (each in its own transaction).
  * Safe to run more than once. Returns what it did.
  */
-export async function migrateDatabase(config: sql.config, schemaSql: string, seedSql: string): Promise<{ schema: boolean; seed: boolean }> {
+export async function migrateDatabase(
+  config: sql.config,
+  schemaSql: string,
+  seedSql: string,
+  migrations: Migration[] = [],
+): Promise<{ schema: boolean; seed: boolean; migrations: string[] }> {
   const pool = await new sql.ConnectionPool(config).connect();
+  const inTransaction = async (batches: string[], after?: (tx: sql.Transaction) => Promise<unknown>) => {
+    const tx = new sql.Transaction(pool);
+    await tx.begin();
+    try {
+      for (const batch of batches) await new sql.Request(tx).batch(batch);
+      if (after) await after(tx);
+      await tx.commit();
+    } catch (err) {
+      await tx.rollback();
+      throw err;
+    }
+  };
   try {
     const exists = (await pool.request().query<{ id: number | null }>("SELECT OBJECT_ID(N'dbo.Project') AS id")).recordset[0]?.id;
     if (!exists) for (const batch of splitBatches(schemaSql)) await pool.request().batch(batch);
     const count = (await pool.request().query<{ n: number }>('SELECT COUNT(*) AS n FROM Project')).recordset[0]?.n ?? 0;
-    if (count === 0) {
-      const tx = new sql.Transaction(pool);
-      await tx.begin();
-      try {
-        for (const batch of splitBatches(seedSql)) await new sql.Request(tx).batch(batch);
-        await tx.commit();
-      } catch (err) {
-        await tx.rollback();
-        throw err;
-      }
+    if (count === 0) await inTransaction(splitBatches(seedSql));
+
+    await pool.request().batch(
+      "IF OBJECT_ID(N'dbo.SchemaMigration') IS NULL CREATE TABLE SchemaMigration (Id nvarchar(100) NOT NULL PRIMARY KEY, AppliedAt datetime2 NOT NULL DEFAULT SYSUTCDATETIME());",
+    );
+    const done = new Set((await pool.request().query<{ Id: string }>('SELECT Id FROM SchemaMigration')).recordset.map((r) => r.Id));
+    const applied: string[] = [];
+    for (const m of [...migrations].sort((a, b) => a.id.localeCompare(b.id))) {
+      if (done.has(m.id)) continue;
+      await inTransaction(splitBatches(m.sql), (tx) =>
+        new sql.Request(tx).input('id', sql.NVarChar(100), m.id).query('INSERT INTO SchemaMigration (Id) VALUES (@id)'),
+      );
+      applied.push(m.id);
     }
-    return { schema: !exists, seed: count === 0 };
+    return { schema: !exists, seed: count === 0, migrations: applied };
   } finally {
     await pool.close();
   }

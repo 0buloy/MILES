@@ -1,8 +1,8 @@
 /** Project roles. PMO approves lessons; admins have no project role at all. */
 export type Role = 'pm' | 'deputy' | 'member' | 'pmo';
 
-/** Kinds of record held in project memory. */
-export type RecordKind = 'requirement' | 'decision' | 'task' | 'risk' | 'lesson';
+/** Kinds of record held in project memory. A prerequisite is something that must be true before a task can start. */
+export type RecordKind = 'requirement' | 'decision' | 'prerequisite' | 'task' | 'risk' | 'lesson';
 
 export type LinkType = 'implemented_by' | 'decided_by' | 'blocks' | 'has_risk' | 'learned_from';
 
@@ -43,6 +43,23 @@ export interface MemoryRecord {
   status?: string;
   severity?: string;
   decidedOn?: string;
+  /** Tasks and prerequisites: when it is due (YYYY-MM-DD). */
+  dueDate?: string;
+  /** Tasks and prerequisites: the Microsoft Planner task created for it. */
+  plannerTaskId?: string;
+}
+
+/** An approved lesson from an earlier project, tagged so a kickoff can find it. */
+export interface Lesson {
+  id: string;
+  /** The project the lesson was learned on. */
+  projectId: string;
+  title: string;
+  detail: string;
+  product: string;
+  phase: string;
+  issueType: string;
+  source: string;
 }
 
 export interface Link {
@@ -100,4 +117,55 @@ export interface KnowledgeHit {
   content: string;
   source: string;
   score: number;
+}
+
+/** Kinds a kickoff can draft. Decisions come from meetings (feature 3), lessons from the PMO. */
+export type KickoffKind = 'requirement' | 'prerequisite' | 'task' | 'risk';
+
+/** One drafted record. `ref` names it inside the draft (e.g. "r1") until approval gives it a real ID. */
+export interface KickoffItem {
+  ref: string;
+  kind: KickoffKind;
+  title: string;
+  detail?: string;
+  /** The document section or lesson it comes from, cited on the card and in Planner. */
+  source: string;
+  severity?: 'low' | 'medium' | 'high';
+  dueDate?: string;
+  /** Outgoing links: to another ref in the draft, an existing record of the project, or an approved lesson. */
+  links: Array<{ to: string; type: LinkType }>;
+}
+
+export type KickoffStatus = 'proposed' | 'approved' | 'rejected';
+
+/** What an approved kickoff created. */
+export interface KickoffResult {
+  /** Draft ref → record ID. */
+  ids: Record<string, string>;
+  plannerTasks: number;
+  plannerFailures: number;
+}
+
+export interface KickoffDraft {
+  id: string;
+  projectId: string;
+  status: KickoffStatus;
+  items: KickoffItem[];
+  proposedBy: string;
+  decidedBy?: string | null;
+  decidedAt?: string | null;
+  result?: KickoffResult | null;
+  createdAt: string;
+}
+
+/** A new record to write, with its outgoing links, as an approved kickoff creates them. */
+export interface NewRecord {
+  ref: string;
+  kind: KickoffKind;
+  title: string;
+  detail?: string;
+  source: string;
+  severity?: string;
+  dueDate?: string;
+  status?: string;
 }

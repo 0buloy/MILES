@@ -1,9 +1,14 @@
 import type {
   ChangeRequest,
+  KickoffDraft,
+  KickoffKind,
+  Lesson,
   Link,
+  LinkType,
   MemoryRecord,
   Project,
   ProjectRole,
+  NewRecord,
   RecordKind,
   TraceRow,
   User,
@@ -31,6 +36,43 @@ export interface MilesRepository {
   createChangeRequest(change: Omit<ChangeRequest, 'id' | 'createdAt'>): Promise<ChangeRequest>;
   getChangeRequest(id: string): Promise<ChangeRequest | null>;
   updateChangeRequest(id: string, patch: Partial<Omit<ChangeRequest, 'id' | 'projectId' | 'createdAt'>>): Promise<ChangeRequest>;
+  /** Approved lessons from every project, with their product, phase and issue-type tags. */
+  getLessons(): Promise<Lesson[]>;
+  createKickoffDraft(draft: Omit<KickoffDraft, 'id' | 'createdAt'>): Promise<KickoffDraft>;
+  getKickoffDraft(id: string): Promise<KickoffDraft | null>;
+  updateKickoffDraft(id: string, patch: Partial<Pick<KickoffDraft, 'status' | 'decidedBy' | 'decidedAt' | 'result'>>): Promise<KickoffDraft>;
+  /**
+   * Writes new records of one project with the next free IDs (REQ-UNI-01, PRE-UNI-01, …) and their links,
+   * all or nothing. Links may name a new record by its ref or an existing record by its ID. Returns ref → ID.
+   */
+  createRecords(projectId: string, records: NewRecord[], links: Array<{ from: string; to: string; type: LinkType }>): Promise<Record<string, string>>;
+  setPlannerTaskId(recordId: string, plannerTaskId: string): Promise<void>;
+  /**
+   * Demo reset: deletes a project's records, their links, its kickoff drafts and change requests.
+   * Lessons stay. Returns the Planner task IDs that belonged to the deleted records, for the caller to delete.
+   */
+  resetProject(projectId: string): Promise<{ records: number; plannerTaskIds: string[] }>;
+}
+
+/** ID prefixes by kind, e.g. REQ-UNI-01. */
+export const ID_PREFIX: Record<KickoffKind, string> = { requirement: 'REQ', prerequisite: 'PRE', task: 'TSK', risk: 'RSK' };
+
+/** Next free IDs for new records, given the IDs a project already uses. Numbers are two digits or more. */
+export function allocateIds(projectId: string, records: Array<Pick<NewRecord, 'ref' | 'kind'>>, existingIds: Iterable<string>): Record<string, string> {
+  const next = new Map<string, number>();
+  for (const id of existingIds) {
+    const m = /^([A-Z]+)-([A-Za-z0-9_]+)-(\d+)$/.exec(id);
+    if (!m || m[2] !== projectId) continue;
+    next.set(m[1]!, Math.max(next.get(m[1]!) ?? 1, Number(m[3]) + 1));
+  }
+  const ids: Record<string, string> = {};
+  for (const r of records) {
+    const prefix = ID_PREFIX[r.kind];
+    const n = next.get(prefix) ?? 1;
+    next.set(prefix, n + 1);
+    ids[r.ref] = `${prefix}-${projectId}-${String(n).padStart(2, '0')}`;
+  }
+  return ids;
 }
 
 /**

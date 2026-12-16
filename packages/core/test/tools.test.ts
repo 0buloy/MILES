@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AccessDeniedError } from '../src/roles.js';
 import { MODEL_TOOL_NAMES, modelToolSpecs, runCardAction, runModelTool, ToolInputError } from '../src/tools.js';
-import { caller, makeDeps } from './helpers.js';
+import { caller, makeDeps, withUnicornRecords } from './helpers.js';
 
 const sso = {
   projectId: 'PHX',
@@ -25,7 +25,7 @@ describe('model tools', () => {
   it('lists the risks of a project the caller can read', async () => {
     const out = (await runModelTool(makeDeps(), caller('arjun'), 'list_records', { projectId: 'PHX', kind: 'risk' })) as Array<{ id: string }>;
     expect(out.map((r) => r.id)).toEqual(['RSK-PHX-01', 'RSK-PHX-02']);
-    const pmo = (await runModelTool(makeDeps(), caller('sam'), 'list_records', { projectId: 'UNI', kind: 'risk' })) as Array<{ id: string }>;
+    const pmo = (await runModelTool(makeDeps(withUnicornRecords), caller('sam'), 'list_records', { projectId: 'UNI', kind: 'risk' })) as Array<{ id: string }>;
     expect(pmo.map((r) => r.id)).toEqual(['RSK-UNI-01']);
   });
 
@@ -57,11 +57,11 @@ describe('model tools', () => {
 
   it('refuses reads of another project', async () => {
     await expect(runModelTool(makeDeps(), caller('lena'), 'trace_impact', { projectId: 'UNI', requirementId: 'REQ-UNI-01' })).rejects.toBeInstanceOf(AccessDeniedError);
-    await expect(runModelTool(makeDeps(), caller('lena'), 'get_record', { id: 'TSK-UNI-01' })).rejects.toBeInstanceOf(AccessDeniedError);
+    await expect(runModelTool(makeDeps(withUnicornRecords), caller('lena'), 'get_record', { id: 'TSK-UNI-01' })).rejects.toBeInstanceOf(AccessDeniedError);
   });
 
   it('rejects a requirement from another project', async () => {
-    await expect(runModelTool(makeDeps(), caller('maya'), 'trace_impact', { projectId: 'PHX', requirementId: 'REQ-UNI-01' })).rejects.toBeInstanceOf(ToolInputError);
+    await expect(runModelTool(makeDeps(withUnicornRecords), caller('maya'), 'trace_impact', { projectId: 'PHX', requirementId: 'REQ-UNI-01' })).rejects.toBeInstanceOf(ToolInputError);
   });
 
   it('validates arguments', async () => {

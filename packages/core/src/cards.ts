@@ -1,4 +1,5 @@
-import type { ChangeRequest, MemoryRecord } from './types.js';
+import { kickoffCounts, lessonsOf } from './kickoff.js';
+import type { ChangeRequest, KickoffDraft, KickoffItem, KickoffKind, MemoryRecord } from './types.js';
 
 /** Adaptive Card JSON (schema 1.5, Universal Actions). */
 export type AdaptiveCard = Record<string, unknown> & { type: 'AdaptiveCard' };
@@ -15,6 +16,10 @@ const text = (t: string, extra: Record<string, unknown> = {}) => ({ type: 'TextB
 
 export const VERB_CONFIRM = 'miles.confirmRequirement';
 export const VERB_DECIDE = 'miles.decideChange';
+export const VERB_KICKOFF = 'miles.decideKickoff';
+
+/** Input ID of an item's tick box on the kickoff card. */
+export const KICKOFF_TOGGLE_PREFIX = 'item_';
 
 /** Step 1: the PM confirms which requirement a change touches. Sent only to someone who can approve. */
 export function confirmRequirementCard(change: ChangeRequest, candidates: MemoryRecord[]): AdaptiveCard {
@@ -71,5 +76,115 @@ export function decisionCard(change: ChangeRequest, deciderName: string): Adapti
     ...(approved
       ? [text(change.plannerTaskId ? 'A Microsoft Planner task was created for this change.' : 'Recorded. No Planner plan is linked to this project yet.', { isSubtle: true, size: 'Small' })]
       : []),
+  ]);
+}
+
+const KIND_HEADINGS: Array<[KickoffKind, string]> = [
+  ['requirement', 'Requirements'],
+  ['prerequisite', 'Prerequisites'],
+  ['task', 'Tasks'],
+  ['risk', 'Risks'],
+];
+
+/** Why an item exists, in words: what points to it in the draft and what it was learned from. */
+function itemReason(item: KickoffItem, items: KickoffItem[], projectNames: Record<string, string>, lessonProjects: Record<string, string>): string {
+  const parts: string[] = [];
+  for (const other of items) {
+    for (const l of other.links) {
+      if (l.to !== item.ref) continue;
+      if (l.type === 'implemented_by') parts.push(`implements "${other.title}"`);
+      if (l.type === 'blocks') parts.push(`after "${other.title}"`);
+      if (l.type === 'has_risk') parts.push(`risk to "${other.title}"`);
+    }
+  }
+  const blocks = item.links.filter((l) => l.type === 'blocks').map((l) => items.find((i) => i.ref === l.to)?.title ?? l.to);
+  if (blocks.length) parts.push(`before ${blocks.map((t) => `"${t}"`).join(', ')}`);
+  for (const lessonId of lessonsOf(item)) {
+    const from = lessonProjects[lessonId];
+    parts.push(`**From lesson ${lessonId}${from ? ` (${projectNames[from] ?? from})` : ''}**`);
+  }
+  return parts.join('; ');
+}
+
+/**
+ * The kickoff review card: every drafted item with a tick box (ticked), why it exists and its source.
+ * Approve and Reject appear only when `canApprove`; the server checks the role again on every press.
+ */
+export function kickoffCard(
+  draft: KickoffDraft,
+  opts: { canApprove: boolean; projectName: string; projectNames?: Record<string, string>; lessonProjects?: Record<string, string> },
+): AdaptiveCard {
+  const counts = kickoffCounts(draft.items);
+  const body: unknown[] = [
+    text(`Kickoff draft ${draft.id}: ${opts.projectName}`, { weight: 'Bolder', size: 'Medium' }),
+    text('Review the items. Untick anything you do not want, then approve. Records and Microsoft Planner tasks are created only after you approve.', {
+      isSubtle: true,
+      size: 'Small',
+    }),
+    { type: 'FactSet', facts: KIND_HEADINGS.map(([k, h]) => ({ title: h, value: String(counts[k]) })) },
+  ];
+  for (const [kind, heading] of KIND_HEADINGS) {
+    const items = draft.items.filter((i) => i.kind === kind);
+    if (!items.length) continue;
+    body.push(text(heading, { weight: 'Bolder', spacing: 'Medium' }));
+    for (const item of items) {
+      const reason = itemReason(item, draft.items, opts.projectNames ?? {}, opts.lessonProjects ?? {});
+      const meta = [item.severity ? `${item.severity} severity` : '', item.dueDate ? `due ${item.dueDate}` : '', item.source].filter(Boolean).join(' · ');
+      body.push({
+        type: 'Container',
+        spacing: 'Small',
+        items: [
+          opts.canApprove
+            ? { type: 'Input.Toggle', id: `${KICKOFF_TOGGLE_PREFIX}${item.ref}`, title: item.title, value: 'true', valueOn: 'true', valueOff: 'false', wrap: true }
+            : text(`• ${item.title}`),
+          ...(reason ? [text(reason, { size: 'Small', spacing: 'None' })] : []),
+          text(`_${meta}_`, { size: 'Small', isSubtle: true, spacing: 'None' }),
+        ],
+      });
+    }
+  }
+  if (!opts.canApprove) body.push(text('Read-only: only the project manager or deputy can approve a kickoff.', { isSubtle: true, size: 'Small' }));
+  return card(
+    body,
+    opts.canApprove
+      ? [
+          { type: 'Action.Execute', title: 'Approve selected', style: 'positive', verb: VERB_KICKOFF, data: { kickoffId: draft.id, decision: 'approve' } },
+          { type: 'Action.Execute', title: 'Reject', verb: VERB_KICKOFF, data: { kickoffId: draft.id, decision: 'reject' } },
+        ]
+      : [],
+  );
+}
+
+/** The refs left ticked, from the values Microsoft Teams merges into an Action.Execute's data. */
+export function selectedKickoffRefs(data: Record<string, unknown>): string[] | undefined {
+  const toggles = Object.entries(data).filter(([k]) => k.startsWith(KICKOFF_TOGGLE_PREFIX));
+  if (toggles.length === 0) return undefined;
+  return toggles.filter(([, v]) => v === 'true' || v === true).map(([k]) => k.slice(KICKOFF_TOGGLE_PREFIX.length));
+}
+
+/** Replaces the kickoff card after a decision, so nobody can approve twice. Lists what was created. */
+export function kickoffDoneCard(draft: KickoffDraft, deciderName: string, projectName: string): AdaptiveCard {
+  if (draft.status !== 'approved') {
+    return card([
+      text(`Kickoff ${draft.id}: ${projectName}`, { weight: 'Bolder' }),
+      text(`❌ Rejected by ${deciderName}${draft.decidedAt ? ` on ${draft.decidedAt.slice(0, 10)}` : ''}. Nothing was created.`),
+    ]);
+  }
+  const ids = draft.result?.ids ?? {};
+  const created = draft.items.filter((i) => ids[i.ref]);
+  const counts = kickoffCounts(created);
+  const summary = KIND_HEADINGS.filter(([k]) => counts[k] > 0).map(([k, h]) => `${counts[k]} ${h.toLowerCase()}`).join(', ');
+  const planner = draft.result
+    ? draft.result.plannerFailures
+      ? `${draft.result.plannerTasks} Microsoft Planner tasks created; ${draft.result.plannerFailures} could not be created (try again later or add them by hand).`
+      : draft.result.plannerTasks
+        ? `${draft.result.plannerTasks} Microsoft Planner tasks created, each saying why it exists.`
+        : 'No Planner plan is linked to this project yet, so no Planner tasks were created.'
+    : '';
+  return card([
+    text(`Kickoff ${draft.id}: ${projectName}`, { weight: 'Bolder' }),
+    text(`✅ Approved by ${deciderName}${draft.decidedAt ? ` on ${draft.decidedAt.slice(0, 10)}` : ''}. Created ${summary}.`),
+    ...(planner ? [text(planner, { isSubtle: true, size: 'Small' })] : []),
+    ...created.map((i) => text(`**${ids[i.ref]}** ${i.title}`, { size: 'Small', spacing: 'None' })),
   ]);
 }

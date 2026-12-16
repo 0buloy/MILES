@@ -43,3 +43,37 @@ export class ScriptedModel implements ModelClient {
 }
 
 export const call = (name: string, args: unknown, id = name) => ({ callId: `call-${id}`, name, arguments: JSON.stringify(args) });
+
+/** Unicorn starts empty in the seed (the kickoff creates its records); tests that need one Unicorn record add it. */
+export function withUnicornRecords(seed: SeedData): void {
+  seed.tasks.push({ id: 'TSK-UNI-01', projectId: 'UNI', title: 'Ship appliances to sites', status: 'not started', source: 'Unicorn plan' });
+  seed.risks.push({ id: 'RSK-UNI-01', projectId: 'UNI', title: 'Site firewall changes not ready for installation', severity: 'high', source: 'Unicorn risk register' });
+  seed.requirements.push({ id: 'REQ-UNI-01', projectId: 'UNI', title: 'Install network appliances at three sites', source: 'Unicorn Proposal v1, §2.1' });
+}
+
+/** Give Project Unicorn a Planner plan, so approvals create (fake) Planner tasks. */
+export function withUnicornPlan(seed: SeedData): void {
+  seed.projects.find((p) => p.id === 'UNI')!.plannerPlanId = 'plan-uni';
+}
+
+/** A valid kickoff draft for Project Unicorn, as the model would send it to propose_kickoff. */
+export function unicornDraft() {
+  return {
+    projectId: 'UNI',
+    items: [
+      {
+        ref: 'r1', kind: 'requirement', title: 'Install network appliances at Osaka, Pune and Lyon', source: 'Unicorn Proposal v1, "2.1 Installation"',
+        links: [{ to: 't1', type: 'implemented_by' }, { to: 't2', type: 'implemented_by' }, { to: 'k1', type: 'has_risk' }],
+      },
+      { ref: 'r2', kind: 'requirement', title: 'Central monitoring dashboard', source: 'Unicorn Proposal v1, "2.2 Monitoring"', links: [{ to: 't3', type: 'implemented_by' }] },
+      {
+        ref: 'p1', kind: 'prerequisite', title: "Confirm firewall access with each site's IT team", detail: 'Request and confirm the management ports two weeks before installation.',
+        source: 'Lessons library, LES-001', dueDate: '2027-03-29', links: [{ to: 't2', type: 'blocks' }, { to: 'LES-001', type: 'learned_from' }],
+      },
+      { ref: 't1', kind: 'task', title: 'Ship appliances to sites', source: 'Unicorn Bill of Materials v1, "BOM-1 Network appliances"', dueDate: '2027-03-22', links: [] },
+      { ref: 't2', kind: 'task', title: 'Install appliances at Osaka', source: 'Unicorn Proposal v1, "2.3 Schedule"', dueDate: '2027-04-12', links: [] },
+      { ref: 't3', kind: 'task', title: 'Activate monitoring licences', source: 'Unicorn Bill of Materials v1, "BOM-3 Monitoring licences"', dueDate: '2027-04-09', links: [] },
+      { ref: 'k1', kind: 'risk', title: 'Site power feeds not ready', severity: 'medium', source: 'Unicorn Bill of Materials v1, "BOM-2 Rack and cabling kits"', links: [] },
+    ],
+  };
+}

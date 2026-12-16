@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { InProcessToolExecutor } from '@miles/core';
 import { startServer } from '@microsoft/agents-hosting-express';
 import { createMilesApp } from '../src/app.js';
-import { call, caller, IDS, makeDeps, ScriptedModel } from '../../../packages/core/test/helpers.js';
+import { call, caller, IDS, makeDeps, ScriptedModel, unicornDraft, withUnicornPlan } from '../../../packages/core/test/helpers.js';
 
 /**
  * Runs the real bot HTTP endpoint with a scripted model and in-memory data,
@@ -22,7 +22,12 @@ describe('bot endpoint (no Teams, no model key)', () => {
     { text: '', calls: [call('trace_impact', { projectId: 'PHX', requirementId: 'REQ-PHX-04' })] },
     { text: '', calls: [call('propose_change', { projectId: 'PHX', title: 'Add single sign-on before go-live', customerText: 'Please add single sign-on before go-live.', candidateRequirementIds: ['REQ-PHX-04'] })] },
     { text: 'This change affects 3 tasks, 1 risk and 1 decision. A card will ask you to confirm.', calls: [] },
+    // Second message: the Unicorn kickoff.
+    { text: '', calls: [call('get_kickoff_inputs', { projectId: 'UNI' })] },
+    { text: '', calls: [call('propose_kickoff', unicornDraft())] },
+    { text: 'Kickoff draft ready: 7 items, including a prerequisite from lesson LES-001. A card lets you review and approve.', calls: [] },
   ]);
+  let planner: ReturnType<typeof makeDeps>['planner'];
 
   beforeAll(async () => {
     connector = createServer((req, res) => {
@@ -37,7 +42,8 @@ describe('bot endpoint (no Teams, no model key)', () => {
     connectorUrl = `http://127.0.0.1:${(connector.address() as AddressInfo).port}`;
 
     process.env.PORT = '0';
-    const deps = makeDeps();
+    const deps = makeDeps(withUnicornPlan);
+    planner = deps.planner;
     const app = createMilesApp({ model, executor: new InProcessToolExecutor(deps) });
     // startServer also listens on PORT (0 = a free port); a second listener gives the test a known address.
     bot = startServer(app).listen(0);
@@ -71,7 +77,7 @@ describe('bot endpoint (no Teams, no model key)', () => {
     expect(caller('maya').aadObjectId).toBe(IDS.maya);
   });
 
-  const invoke = async (who: 'maya' | 'arjun' | 'lena', verb: string, data: Record<string, string>) => {
+  const invoke = async (who: 'maya' | 'arjun' | 'lena', verb: string, data: Record<string, unknown>) => {
     const activity = {
       type: 'invoke',
       name: 'adaptiveCard/action',
@@ -99,5 +105,35 @@ describe('bot endpoint (no Teams, no model key)', () => {
     expect(JSON.stringify(denied.body)).toContain('Only the project manager or deputy');
     const ok = await invoke('lena', 'miles.decideChange', { changeId: 'CR-001', decision: 'approve' });
     expect(JSON.stringify(ok.body.value)).toContain('Approved by lena');
+  });
+
+  it('sends Maya the kickoff card, refuses Arjun, and creates only the ticked items', async () => {
+    replies.length = 0;
+    const activity = {
+      type: 'message',
+      id: 'act-2',
+      channelId: 'msteams',
+      serviceUrl: connectorUrl,
+      from: { id: '29:maya', name: 'Maya Chen', aadObjectId: IDS.maya },
+      recipient: { id: '28:miles', name: 'Miles' },
+      conversation: { id: 'conv-1', conversationType: 'personal' },
+      text: 'Kick off Project Unicorn from its proposal and bill of materials.',
+    };
+    const res = await fetch(`${botUrl}/api/messages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(activity) });
+    expect(res.status).toBeLessThan(300);
+    const card = replies.find((r) => r.attachments?.[0]?.contentType === 'application/vnd.microsoft.card.adaptive')?.attachments[0].content;
+    expect(JSON.stringify(card)).toContain('From lesson LES-001 (Project Phoenix)');
+    expect(card.actions[0]).toMatchObject({ verb: 'miles.decideKickoff', data: { kickoffId: 'KO-001', decision: 'approve' } });
+
+    const denied = await invoke('arjun', 'miles.decideKickoff', { kickoffId: 'KO-001', decision: 'approve' });
+    expect(JSON.stringify(denied.body)).toContain('Only the project manager or deputy');
+
+    const ticks = { item_r1: 'true', item_r2: 'true', item_p1: 'true', item_t1: 'true', item_t2: 'true', item_t3: 'true', item_k1: 'false' };
+    const ok = await invoke('maya', 'miles.decideKickoff', { kickoffId: 'KO-001', decision: 'approve', ...ticks });
+    const done = JSON.stringify(ok.body.value);
+    expect(done).toContain('Approved by maya');
+    expect(done).toContain('PRE-UNI-01');
+    expect(done).not.toContain('RSK-UNI-01');
+    expect(planner.created.filter((t) => t.planId === 'plan-uni')).toHaveLength(4);
   });
 });

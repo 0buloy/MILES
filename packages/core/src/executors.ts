@@ -1,7 +1,7 @@
 import type { ToolExecutor } from './agent.js';
 import { AccessDeniedError } from './roles.js';
-import { runCardAction, runModelTool, ToolInputError, type ToolDeps } from './tools.js';
-import type { Caller, ChangeRequest } from './types.js';
+import { runCardAction, runModelTool, ToolInputError, type CardActionResult, type ToolDeps } from './tools.js';
+import type { Caller } from './types.js';
 
 /** Runs tools in this process. Used by tests, local development and the Azure Functions app itself. */
 export class InProcessToolExecutor implements ToolExecutor {
@@ -11,8 +11,8 @@ export class InProcessToolExecutor implements ToolExecutor {
     return runModelTool(this.deps, caller, name, args);
   }
 
-  executeAction(caller: Caller, name: string, args: unknown): Promise<ChangeRequest> {
-    return runCardAction(this.deps, caller, name, args);
+  executeAction<T extends CardActionResult = CardActionResult>(caller: Caller, name: string, args: unknown): Promise<T> {
+    return runCardAction(this.deps, caller, name, args) as Promise<T>;
   }
 }
 
@@ -49,8 +49,8 @@ export class HttpToolExecutor implements ToolExecutor {
     return this.post(`tools/${encodeURIComponent(name)}`, caller, args);
   }
 
-  async executeAction(caller: Caller, name: string, args: unknown): Promise<ChangeRequest> {
-    return (await this.post(`actions/${encodeURIComponent(name)}`, caller, args)) as ChangeRequest;
+  async executeAction<T extends CardActionResult = CardActionResult>(caller: Caller, name: string, args: unknown): Promise<T> {
+    return (await this.post(`actions/${encodeURIComponent(name)}`, caller, args)) as T;
   }
 }
 

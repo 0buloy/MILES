@@ -1,6 +1,7 @@
 -- Miles project memory (Azure SQL Database).
 -- One Record table holds requirements, decisions, tasks, risks and lessons; one Link table connects them.
 -- An impact trace is a recursive query over Link (see TRACE_SQL in packages/core/src/sqlRepo.ts).
+-- This is the base schema; later changes are run-once files in db/migrations/ (see migrateDatabase).
 
 CREATE TABLE AppUser (
   Id           nvarchar(32)  NOT NULL PRIMARY KEY,
