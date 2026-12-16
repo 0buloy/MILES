@@ -1,6 +1,6 @@
 # Miles – handoff note (read this first)
 
-As of 11 December 2026. For a new Claude chat continuing the Hack to Build work.
+As of 16 December 2026 (build status), for a new Claude chat continuing the Hack to Build work. For the deployed solution's state and what to do next, read [docs/resume.md](docs/resume.md) first.
 
 ## The project
 - **Miles** (formerly PILOT): an AI agent in Microsoft Teams, built on Microsoft Foundry, that knows why each project task exists. The name comes from "milestone".
@@ -54,7 +54,9 @@ Storyboard and script doc: https://claude.ai/artifact/HejuaoEShwGc3uAqFoe7xw
 - Set `NODE_USE_ENV_PROXY=1` and `NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt` behind the cloud proxy.
 
 ## Status and next steps
-- **Now:** paste the Blueprint text into Hack Journey Step 2 and upload the brief PDF, diagram and video; save a draft, then submit.
+- **Build (16 Dec):** all three features are built, deployed and pass their live end-to-end tests. Change impact passed 10/10, kickoff 6/6 and decision capture 6/6. The apps are stopped for the night. Details and next steps are in [docs/resume.md](docs/resume.md).
+- **Submission items below are as of 11 Dec and have not been re-checked since.** Confirm with the user which are done.
+- **Blueprint (11 Dec):** paste the Blueprint text into Hack Journey Step 2 and upload the brief PDF, diagram and video; save a draft, then submit.
 - **Still to fill in:**
   - Team lead and member names.
   - [X] hours estimates (section 7).
@@ -63,4 +65,4 @@ Storyboard and script doc: https://claude.ai/artifact/HejuaoEShwGc3uAqFoe7xw
 - **To check:**
   - Listen to the video: "Maya" at 1:04, and "Arjun", "Shellsoft" and "JLKE" (spelled out letter by letter).
   - Confirm the organisers' video rules (length, captions, AI voice).
-- **Later:** status review, solution build, submission (portal steps 3–6).
+- **Later:** status review, solution build (done; see above), submission (portal steps 3–6).

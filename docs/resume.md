@@ -1,21 +1,32 @@
 # Where we left off
 
-Miles is deployed with feature 1 (change impact), feature 2 (kickoff with past lessons) and feature 3 (decision capture). It was paused on 2026-12-11 and resumed on 2026-12-16. On that day the models moved from the OpenAI API to Azure OpenAI in this subscription, and the kickoff feature was built. To pause again, stop both apps (`az functionapp stop` / `az webapp stop`). Nothing else bills while idle.
+Miles is deployed with feature 1 (change impact), feature 2 (kickoff with past lessons) and feature 3 (decision capture), and **all three pass their live end-to-end tests**. It was paused on 2026-12-11, resumed on 2026-12-16 and **paused again at the end of 2026-12-16** (both apps stopped). On 2026-12-16 the models moved from the OpenAI API to Azure OpenAI in this subscription, and the kickoff and decision-capture features were built and tested. Nothing bills while the apps are stopped.
+
+## Next session: start here
+1. Start the apps (step 2 under "To do when resuming").
+2. **Try all three flows in Microsoft Teams yourself** (step 4). This is the one thing the live tests did not cover: how the cards look and behave in Teams.
+3. **Hackathon submission.** [MILES_HANDOFF.md](../MILES_HANDOFF.md) lists the open Blueprint items and portal steps 3–6. Describe the agent as built: on Microsoft Foundry (Azure OpenAI models), with the agent loop in the bot's code, not Foundry Agent Service. The diagram's email inbox (Logic App), lessons-approval flow, SharePoint files and group mailbox are plans, not built.
+4. Clean up the tenant and replace the exposed keys (steps 5 and 6).
+5. Check the remaining credit in the lab portal. Cost Management shows about $0.30 for Miles so far, plus about $96 from two earlier lab environments in this subscription (October and November, mostly a Microsoft Fabric capacity; their resource groups are gone). Azure does not show the credit balance itself.
+
+Live tests: [e2e/live/README.md](../e2e/live/README.md). Known small gaps from the decision run:
+- when Maya captures decisions, the answer can leave out the open point (Arjun's read-only answer lists it);
+- the "why" answer shows the raw Teams link.
 
 ## State
 
 | Part | State |
 | --- | --- |
-| Azure resource group `miles-rg` | Deployed. The Functions app `miles-tools-ohzuoo` and the bot web app `miles-bot-ohzuoo` are **running** |
+| Azure resource group `miles-rg` | Deployed. The Functions app `miles-tools-ohzuoo` and the bot web app `miles-bot-ohzuoo` are **stopped**; the SQL database pauses itself |
 | Models | Microsoft Foundry resource `miles-foundry-ohzuoo` with `gpt-4.1-mini` and `text-embedding-3-small` (Global Standard, pay per token, no key: managed identity) |
 | Regions | Southeast Asia for most resources. East Asia for the bot web app (no F1 quota in Southeast Asia) and Azure SQL (Southeast Asia was not accepting new SQL servers) |
 | Azure SQL `miles-sql-ohzuoo-eastasia/miles` | Schema, synthetic seed and migrations `001-kickoff`, `002-reset-unicorn` and `003-decision-drafts` applied. Free offer; it pauses itself after 60 minutes without queries, and the first request after a pause can fail once while it resumes |
 | Azure AI Search `miles-search-ohzuoo` (free) | 20 knowledge chunks indexed, including the Unicorn bill of materials |
-| Key Vault `miles-kv-ohzuoo` | Holds `bot-client-secret`, `search-api-key`, `tools-key` |
+| Key Vault `miles-kv-ohzuoo` | Holds `bot-client-secret`, `search-api-key`, `tools-key`, and `e2e-ids` (demo user and channel IDs for the live tests; not secret, but kept out of the public repo) |
 | Azure Bot `miles-bot-ohzuoo` (F0) | Microsoft Teams channel on; single-tenant, pointing at the demo tenant's Miles app |
 | Demo tenant | Users Maya, Lena, Arjun and Sam created and licensed. Teams Project Phoenix and Project Unicorn created, each with a Planner plan. All IDs linked in Azure SQL |
-| Miles app registration | `Tasks.ReadWrite.All` plus temporary setup permissions (see [tenant-setup.md](tenant-setup.md); the latest is `TeamsAppInstallation.ReadWriteAndConsentForTeam.All`), all application type with admin consent |
-| Project Unicorn | Empty and ready for the kickoff demo: the live test's records and its 7 Planner tasks were removed with `setup/reset-kickoff` |
+| Miles app registration | `Tasks.ReadWrite.All` plus temporary setup permissions (see [tenant-setup.md](tenant-setup.md); the latest are `TeamsAppInstallation.ReadWriteAndConsentForTeam.All`, `Channel.Create` and `Teamwork.Migrate.All`), all application type with admin consent |
+| Project Unicorn | Empty and ready for the kickoff demo (reset with `setup/reset-kickoff` after the live tests). Its **Decision demo** channel holds the 6 imported demo messages for decision capture |
 | Teams app | Version 0.1.1 (manifest 1.25) uploaded to the org app catalog and installed in Project Phoenix and Project Unicorn. **Version 0.2.0** (adds the per-team permission to read channel messages, for decision capture) uploaded on 2026-12-16 and upgraded in both teams with that permission granted (`setup/install-app`). `setup/check-channels` reports whether Miles can read each team's channel. Rebuild with `scripts/make-app-package.sh <client id> miles-bot-ohzuoo.azurewebsites.net`; raise `version` before re-uploading |
 
 ## Live end-to-end test (2026-12-16)
