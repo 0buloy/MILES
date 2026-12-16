@@ -15,7 +15,7 @@ Miles is deployed with feature 1 (change impact) and feature 2 (kickoff with pas
 | Azure Bot `miles-bot-ohzuoo` (F0) | Microsoft Teams channel on; single-tenant, pointing at the demo tenant's Miles app |
 | Demo tenant | Users Maya, Lena, Arjun and Sam created and licensed. Teams Project Phoenix and Project Unicorn created, each with a Planner plan. All IDs linked in Azure SQL |
 | Miles app registration | `Tasks.ReadWrite.All` plus 8 temporary setup permissions (including `TeamsAppInstallation.ReadWriteForTeam.All`, application type), all with admin consent |
-| Project Unicorn | Holds the records from the live kickoff test (KO-001): 2 requirements, 3 prerequisites and 4 tasks, with 7 Planner tasks in the Unicorn plan. **Reset it before the demo** ([setup.md → Kickoff](setup.md#kickoff-with-past-lessons)) |
+| Project Unicorn | Empty and ready for the kickoff demo: the live test's records and its 7 Planner tasks were removed with `setup/reset-kickoff` |
 | Teams app | Version 0.1.1 (manifest 1.25) uploaded to the org app catalog and installed in Project Phoenix and Project Unicorn. Rebuild with `scripts/make-app-package.sh <client id> miles-bot-ohzuoo.azurewebsites.net`; raise `version` before re-uploading |
 
 ## Live end-to-end test (2026-12-16)
@@ -52,7 +52,7 @@ Fixes the runs led to:
 **Side effects in the demo data:**
 - Change requests CR-001 to CR-005 in SQL.
 - Four "Add single sign-on before go-live" tasks in the Phoenix Planner plan, one per run. Delete the extras in Planner if you want a clean board.
-- The Unicorn kickoff records and Planner tasks from K4. Reset them as noted above.
+- The Unicorn kickoff records and Planner tasks from K4 were reset afterwards.
 
 Nothing in this table bills while idle. AI Search, the SQL free offer, F1, F0 and Flex Consumption are free; the models, Key Vault, storage and logs charge per use only.
 
@@ -64,7 +64,7 @@ Nothing in this table bills while idle. AI Search, the SQL free offer, F1, F0 an
    az functionapp start -g miles-rg -n miles-tools-ohzuoo
    az webapp start -g miles-rg -n miles-bot-ohzuoo
    ```
-3. **Reset Project Unicorn** so the kickoff can be shown from an empty project ([setup.md → Kickoff](setup.md#kickoff-with-past-lessons)).
+3. **Reset Project Unicorn** after any rehearsal, so the kickoff can be shown from an empty project ([setup.md → Kickoff](setup.md#kickoff-with-past-lessons)).
 4. **Try it** as Maya and as Arjun ([setup.md → Try it](setup.md#try-it)): the change on Phoenix, then the kickoff on Unicorn.
 5. **Clean up the tenant** ([tenant-setup.md step 5](tenant-setup.md#step-5--before-the-demo)):
    - reset the passwords for Maya, Lena and Arjun;
