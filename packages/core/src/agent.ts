@@ -15,8 +15,8 @@ export interface AgentResult {
   responseId: string;
   /** Changes opened in this turn; the bot sends a confirmation card for each. */
   proposedChangeIds: string[];
-  /** Kickoff drafts stored in this turn; the bot sends a review card for each. */
-  proposedKickoffIds: string[];
+  /** Kickoff and decision drafts stored in this turn; the bot sends a review card for each. */
+  proposedDraftIds: string[];
   toolCalls: Array<{ name: string; ok: boolean }>;
 }
 
@@ -40,7 +40,9 @@ export async function runAgentTurn(opts: {
 }): Promise<AgentResult> {
   const tools = modelToolSpecs();
   const proposedChangeIds: string[] = [];
-  const proposedKickoffIds: string[] = [];
+  const proposedDraftIds: string[] = [];
+  // Text other people wrote that reached the model through a tool: checked for orders aimed at Miles.
+  const untrusted: string[] = [opts.userText];
   const toolCalls: AgentResult['toolCalls'] = [];
   let input: ModelInput[] = [{ role: 'user', content: opts.userText }];
   let previousResponseId = opts.previousResponseId;
@@ -49,7 +51,7 @@ export async function runAgentTurn(opts: {
     const turn = await opts.model.respond({ instructions: MILES_INSTRUCTIONS, input, tools, previousResponseId });
     previousResponseId = turn.responseId;
     if (turn.calls.length === 0) {
-      return { text: withInjectionNote(opts.userText, turn.text), responseId: turn.responseId, proposedChangeIds, proposedKickoffIds, toolCalls };
+      return { text: withInjectionNote(untrusted.join('\n'), turn.text), responseId: turn.responseId, proposedChangeIds, proposedDraftIds, toolCalls };
     }
     input = [];
     for (const call of turn.calls) {
@@ -62,7 +64,13 @@ export async function runAgentTurn(opts: {
           proposedChangeIds.push(String((output as { changeId: unknown }).changeId));
         }
         if (call.name === 'propose_kickoff' && output && typeof output === 'object' && 'kickoffId' in output) {
-          proposedKickoffIds.push(String((output as { kickoffId: unknown }).kickoffId));
+          proposedDraftIds.push(String((output as { kickoffId: unknown }).kickoffId));
+        }
+        if (call.name === 'get_channel_discussion' && output && typeof output === 'object' && 'messages' in output) {
+          untrusted.push(...((output as { messages: Array<{ text?: unknown }> }).messages ?? []).map((m) => String(m.text ?? '')));
+        }
+        if (call.name === 'propose_decisions' && output && typeof output === 'object' && 'draftId' in output) {
+          proposedDraftIds.push(String((output as { draftId: unknown }).draftId));
         }
       } catch (err) {
         output = { error: err instanceof SyntaxError ? 'Arguments were not valid JSON.' : errorMessage(err) };
@@ -75,7 +83,7 @@ export async function runAgentTurn(opts: {
     text: 'Sorry, I could not finish working that out. Please try asking in a simpler way.',
     responseId: previousResponseId ?? '',
     proposedChangeIds,
-    proposedKickoffIds,
+    proposedDraftIds,
     toolCalls,
   };
 }

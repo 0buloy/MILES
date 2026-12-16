@@ -222,38 +222,51 @@ export async function setupTenant(graph: Graph, store: SetupStore, seed: SeedDat
   return { domain, users, licenseSku, projects, pending };
 }
 
+/** Resource-specific permissions the Miles app asks each team for (see appPackage/manifest.template.json). */
+export const MILES_RSC_PERMISSIONS = [{ permissionValue: 'ChannelMessage.Read.Group', permissionType: 'application' }];
+
 /**
- * Installs the Miles Teams app into each project's team. The app must first be uploaded to the
- * organization's app catalog (Teams admin center): Microsoft Graph does not allow an app identity to publish.
- * Needs TeamsAppInstallation.ReadWriteForTeam.All and AppCatalog.Read.All (ReadWriteSelfForTeam.All is refused with 403).
+ * Installs the uploaded Miles Teams app in each project's team, or upgrades it to the catalog's latest
+ * version, granting the team-scoped permission to read channel messages (decision capture).
+ * Needs TeamsAppInstallation.ReadWriteForTeam.All and AppCatalog.Read.All (application).
  */
 export async function installMilesApp(
   graph: Graph,
   botAppId: string,
   groupIds: Record<string, string>,
-): Promise<{ teamsAppId: string; installed: Record<string, 'installed' | 'already'> }> {
+): Promise<{ teamsAppId: string; version: string | null; installed: Record<string, 'installed' | 'already' | 'upgraded'> }> {
   assertGuid(botAppId, 'botAppId');
   for (const groupId of Object.values(groupIds)) assertGuid(groupId, 'groupId');
   const apps = (
-    await graph.request<{ value: Array<{ id: string; distributionMethod: string }> }>(
+    await graph.request<{ value: Array<{ id: string; distributionMethod: string; appDefinitions?: Array<{ version: string }> }> }>(
       'GET',
-      `/appCatalogs/teamsApps?$filter=${encodeURIComponent(`externalId eq '${botAppId}'`)}`,
+      `/appCatalogs/teamsApps?$filter=${encodeURIComponent(`externalId eq '${botAppId}'`)}&$expand=appDefinitions`,
     )
   ).body.value;
   const teamsApp = apps.find((a) => a.distributionMethod === 'organization') ?? apps[0];
   if (!teamsApp) throw new Error('Miles is not in the app catalog yet. Upload miles-teams-app.zip in the Teams admin center first.');
+  const version = teamsApp.appDefinitions?.at(-1)?.version ?? null;
+  const consentedPermissionSet = { resourceSpecificPermissions: MILES_RSC_PERMISSIONS };
 
-  const installed: Record<string, 'installed' | 'already'> = {};
+  const installed: Record<string, 'installed' | 'already' | 'upgraded'> = {};
   for (const [projectId, groupId] of Object.entries(groupIds)) {
-    try {
+    const current = (
+      await graph.request<{ value: Array<{ id: string; teamsAppDefinition?: { version?: string } }> }>(
+        'GET',
+        `/teams/${groupId}/installedApps?$expand=teamsAppDefinition&$filter=${encodeURIComponent(`teamsApp/id eq '${teamsApp.id}'`)}`,
+      )
+    ).body.value[0];
+    if (!current) {
       await graph.request('POST', `/teams/${groupId}/installedApps`, {
-        body: { 'teamsApp@odata.bind': `${GRAPH_BASE}/appCatalogs/teamsApps/${teamsApp.id}` },
+        body: { 'teamsApp@odata.bind': `${GRAPH_BASE}/appCatalogs/teamsApps/${teamsApp.id}`, consentedPermissionSet },
       });
       installed[projectId] = 'installed';
-    } catch (err) {
-      if (err instanceof GraphError && err.status === 409) installed[projectId] = 'already';
-      else throw err;
+    } else if (version && current.teamsAppDefinition?.version !== version) {
+      await graph.request('POST', `/teams/${groupId}/installedApps/${encodeURIComponent(current.id)}/upgrade`, { body: { consentedPermissionSet } });
+      installed[projectId] = 'upgraded';
+    } else {
+      installed[projectId] = 'already';
     }
   }
-  return { teamsAppId: teamsApp.id, installed };
+  return { teamsAppId: teamsApp.id, version, installed };
 }

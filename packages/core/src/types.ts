@@ -98,10 +98,22 @@ export interface ChangeRequest {
   createdAt: string;
 }
 
+/** Where a message was sent in Microsoft Teams. Filled in by the bot from the activity, never by the model. */
+export interface TeamsPlace {
+  /** The team's Microsoft 365 group ID (a GUID). */
+  teamGroupId: string;
+  /** The channel's ID, e.g. 19:…@thread.tacv2. */
+  channelId: string;
+  /** Set when the message was a reply in a thread: the thread's root message ID. */
+  threadId?: string;
+}
+
 /** Who is asking. Always taken from the Microsoft Teams activity, never from model output. */
 export interface Caller {
   aadObjectId: string;
   displayName?: string;
+  /** The channel the person asked in, if they asked in a team channel. */
+  place?: TeamsPlace;
 }
 
 /** A caller resolved against project memory. */
@@ -119,19 +131,29 @@ export interface KnowledgeHit {
   score: number;
 }
 
-/** Kinds a kickoff can draft. Decisions come from meetings (feature 3), lessons from the PMO. */
+/** Kinds a kickoff can draft. Lessons come from the PMO. */
 export type KickoffKind = 'requirement' | 'prerequisite' | 'task' | 'risk';
+
+/** Kinds a draft can hold: a kickoff's kinds, or decisions captured from a channel. */
+export type DraftKind = KickoffKind | 'decision';
+
+/** What a draft is for. Both are reviewed and approved on the same kind of card. */
+export type DraftPurpose = 'kickoff' | 'decisions';
 
 /** One drafted record. `ref` names it inside the draft (e.g. "r1") until approval gives it a real ID. */
 export interface KickoffItem {
   ref: string;
-  kind: KickoffKind;
+  kind: DraftKind;
   title: string;
   detail?: string;
   /** The document section or lesson it comes from, cited on the card and in Planner. */
   source: string;
   severity?: 'low' | 'medium' | 'high';
   dueDate?: string;
+  /** Decisions: when it was decided (YYYY-MM-DD). */
+  decidedOn?: string;
+  /** Decisions: a link to the channel message it was decided in. */
+  sourceUrl?: string;
   /** Outgoing links: to another ref in the draft, an existing record of the project, or an approved lesson. */
   links: Array<{ to: string; type: LinkType }>;
 }
@@ -144,10 +166,14 @@ export interface KickoffResult {
   ids: Record<string, string>;
   plannerTasks: number;
   plannerFailures: number;
+  /** Decisions: existing Planner tasks whose notes now mention the decision. */
+  plannerNotesUpdated?: number;
 }
 
 export interface KickoffDraft {
   id: string;
+  /** Kickoff drafts are KO-nnn, decision drafts DC-nnn. Older rows have no purpose: they are kickoffs. */
+  purpose: DraftPurpose;
   projectId: string;
   status: KickoffStatus;
   items: KickoffItem[];
@@ -161,11 +187,12 @@ export interface KickoffDraft {
 /** A new record to write, with its outgoing links, as an approved kickoff creates them. */
 export interface NewRecord {
   ref: string;
-  kind: KickoffKind;
+  kind: DraftKind;
   title: string;
   detail?: string;
   source: string;
   severity?: string;
   dueDate?: string;
+  decidedOn?: string;
   status?: string;
 }

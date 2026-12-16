@@ -73,6 +73,7 @@ const toRecord = (r: RecordRow): MemoryRecord => ({
 
 interface KickoffRow {
   Id: string;
+  Purpose?: KickoffDraft['purpose'] | null;
   ProjectId: string;
   Status: KickoffDraft['status'];
   ItemsJson: string;
@@ -85,6 +86,7 @@ interface KickoffRow {
 
 const toKickoff = (r: KickoffRow): KickoffDraft => ({
   id: r.Id,
+  purpose: r.Purpose ?? 'kickoff',
   projectId: r.ProjectId,
   status: r.Status,
   items: JSON.parse(r.ItemsJson) as KickoffDraft['items'],
@@ -281,11 +283,13 @@ export class SqlRepository implements MilesRepository {
       .input('status', sql.NVarChar(16), d.status)
       .input('items', sql.NVarChar(sql.MAX), JSON.stringify(d.items))
       .input('by', sql.NVarChar(32), d.proposedBy)
+      .input('purpose', sql.NVarChar(16), d.purpose)
+      .input('prefix', sql.NVarChar(4), d.purpose === 'decisions' ? 'DC-' : 'KO-')
       .query<KickoffRow>(`
-        DECLARE @id nvarchar(16) = N'KO-' + RIGHT(N'000' + CAST(NEXT VALUE FOR KickoffDraftSeq AS nvarchar(10)), 3);
-        INSERT INTO KickoffDraft (Id, ProjectId, Status, ItemsJson, ProposedBy)
+        DECLARE @id nvarchar(16) = @prefix + RIGHT(N'000' + CAST(NEXT VALUE FOR KickoffDraftSeq AS nvarchar(10)), 3);
+        INSERT INTO KickoffDraft (Id, Purpose, ProjectId, Status, ItemsJson, ProposedBy)
         OUTPUT inserted.*
-        VALUES (@id, @pid, @status, @items, @by);`);
+        VALUES (@id, @purpose, @pid, @status, @items, @by);`);
     return toKickoff(r.recordset[0]!);
   }
 
@@ -337,7 +341,10 @@ export class SqlRepository implements MilesRepository {
           .input('status', sql.NVarChar(32), r.status ?? null)
           .input('severity', sql.NVarChar(16), r.severity ?? null)
           .input('due', sql.Date, r.dueDate ? new Date(`${r.dueDate}T00:00:00Z`) : null)
-          .query('INSERT INTO Record (Id, Kind, ProjectId, Title, Detail, Source, Status, Severity, DueDate) VALUES (@id, @kind, @pid, @title, @detail, @source, @status, @severity, @due)');
+          .input('decided', sql.Date, r.decidedOn ? new Date(`${r.decidedOn}T00:00:00Z`) : null)
+          .query(
+            'INSERT INTO Record (Id, Kind, ProjectId, Title, Detail, Source, Status, Severity, DueDate, DecidedOn) VALUES (@id, @kind, @pid, @title, @detail, @source, @status, @severity, @due, @decided)',
+          );
       }
       for (const l of links) {
         await new sql.Request(tx)

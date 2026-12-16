@@ -28,6 +28,7 @@ import {
   type KickoffDraft,
   type MemoryRecord,
   type ModelClient,
+  type TeamsPlace,
   type ToolExecutor,
 } from '@miles/core';
 
@@ -53,11 +54,35 @@ export interface BotDeps {
 /** The caller is always the Microsoft Teams user on the activity — never anything the model says. */
 export function callerFrom(context: TurnContext): Caller | null {
   const from = context.activity.from;
-  return from?.aadObjectId ? { aadObjectId: from.aadObjectId, ...(from.name ? { displayName: from.name } : {}) } : null;
+  if (!from?.aadObjectId) return null;
+  const place = placeFrom(context);
+  return { aadObjectId: from.aadObjectId, ...(from.name ? { displayName: from.name } : {}), ...(place ? { place } : {}) };
+}
+
+/**
+ * The team channel (and thread) a message was sent in, from the Teams activity.
+ * A reply in a thread has a conversation ID ending in ";messageid=<thread root>"; a new post's root is itself.
+ */
+export function placeFrom(context: TurnContext): TeamsPlace | undefined {
+  const a = context.activity;
+  const data = a.channelData as { team?: { aadGroupId?: string }; channel?: { id?: string } } | undefined;
+  const teamGroupId = data?.team?.aadGroupId;
+  const channelId = data?.channel?.id;
+  if (a.conversation?.conversationType !== 'channel' || !teamGroupId || !channelId) return undefined;
+  const root = /;messageid=(\d+)$/.exec(a.conversation.id ?? '')?.[1];
+  return { teamGroupId, channelId, ...(root && root !== a.id ? { threadId: root } : {}) };
+}
+
+/** In a channel, Miles answers only when @mentioned (with channel-read permission it sees every message). */
+function mentionsBot(context: TurnContext): boolean {
+  const a = context.activity;
+  if (a.conversation?.conversationType !== 'channel') return true;
+  const botId = a.recipient?.id;
+  return (a.entities ?? []).some((e) => e.type === 'mention' && (e as { mentioned?: { id?: string } }).mentioned?.id === botId);
 }
 
 const WELCOME =
-  "Hi, I'm Miles. I know why each task in your projects exists. Ask me what a customer's change request would affect, which requirement a task comes from, or (project managers) to kick off a project from its proposal and bill of materials with lessons from earlier projects. I only propose; your project manager approves.";
+  "Hi, I'm Miles. I know why each task in your projects exists. Ask me what a customer's change request would affect or which requirement a task comes from. Project managers can ask me to kick off a project from its proposal and bill of materials, or (in a project channel) to capture the decisions from the channel. I only propose; your project manager approves.";
 
 function friendly(err: unknown): string {
   if (err instanceof AccessDeniedError || err instanceof ToolInputError) return err.message;
@@ -100,6 +125,7 @@ export function createMilesApp(deps: BotDeps): AgentApplication<AppState> {
   });
 
   app.onActivity('message', async (context, state) => {
+    if (!mentionsBot(context)) return;
     const caller = callerFrom(context);
     if (!caller) {
       await context.sendActivity('I can only help people signed in to Microsoft Teams in this organisation.');
@@ -131,7 +157,7 @@ export function createMilesApp(deps: BotDeps): AgentApplication<AppState> {
         const card = confirmRequirementCard(change, await candidates(deps.executor, caller, change));
         await context.sendActivity(MessageFactory.attachment(CardFactory.adaptiveCard(card)));
       }
-      for (const kickoffId of result.proposedKickoffIds) {
+      for (const kickoffId of result.proposedDraftIds) {
         const draft = await deps.executor.executeAction<KickoffDraft>(caller, 'get_kickoff', { kickoffId });
         await context.sendActivity(MessageFactory.attachment(CardFactory.adaptiveCard(await buildKickoffCard(deps.executor, caller, draft))));
       }

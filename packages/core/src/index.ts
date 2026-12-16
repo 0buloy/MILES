@@ -11,6 +11,7 @@ export * from './planner.js';
 export * from './tenantSetup.js';
 export * from './tools.js';
 export * from './kickoff.js';
+export * from './channels.js';
 export * from './instructions.js';
 export * from './agent.js';
 export * from './executors.js';

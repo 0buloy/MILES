@@ -1,6 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ClientSecretCredential } from '@azure/identity';
+import { GraphChannelReader, MemoryChannelReader, type ChannelMessage } from './channels.js';
+import { GraphClient } from './graph.js';
 import { AzureKnowledgeSearch, loadKnowledgeDir, MemoryKnowledgeSearch, type KnowledgeSearch } from './knowledge.js';
 import { createOpenAIClient, OpenAIEmbedder, OpenAIModelClient, type ModelClient, type ModelConfig } from './llm.js';
 import { MemoryRepository } from './memoryRepo.js';
@@ -54,10 +56,13 @@ export async function toolDepsFromEnv(env: Env = process.env): Promise<ToolDeps>
     const knowledgeDir = resolve(env.MILES_KNOWLEDGE ?? 'knowledge');
     const seed = JSON.parse(readFileSync(seedPath, 'utf8')) as SeedData;
     const identities = env.MILES_IDENTITIES ? (JSON.parse(env.MILES_IDENTITIES) as Record<string, string>) : {};
+    const channelPath = resolve(env.MILES_CHANNEL ?? 'db/seed/unicorn-channel.json');
+    const messages = existsSync(channelPath) ? (JSON.parse(readFileSync(channelPath, 'utf8')) as { messages: ChannelMessage[] }).messages : [];
     return {
       repo: new MemoryRepository(seed, identities),
       knowledge: new MemoryKnowledgeSearch(loadKnowledgeDir(knowledgeDir)),
       planner: new FakePlannerClient(),
+      channels: new MemoryChannelReader(messages),
     };
   }
   if (mode !== 'azure') throw new Error('MILES_DATA must be memory or azure.');
@@ -70,8 +75,7 @@ export async function toolDepsFromEnv(env: Env = process.env): Promise<ToolDeps>
     need(env, 'SEARCH_API_KEY'),
     new OpenAIEmbedder(createOpenAIClient(modelCfg), modelCfg.embeddingModel),
   );
-  const planner: PlannerClient = new GraphPlannerClient(
-    new ClientSecretCredential(need(env, 'GRAPH_TENANT_ID'), need(env, 'GRAPH_CLIENT_ID'), need(env, 'GRAPH_CLIENT_SECRET')),
-  );
-  return { repo, knowledge, planner };
+  const graph = new GraphClient(new ClientSecretCredential(need(env, 'GRAPH_TENANT_ID'), need(env, 'GRAPH_CLIENT_ID'), need(env, 'GRAPH_CLIENT_SECRET')));
+  const planner: PlannerClient = new GraphPlannerClient(graph);
+  return { repo, knowledge, planner, channels: new GraphChannelReader(graph) };
 }

@@ -1,7 +1,7 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.25/MicrosoftTeams.schema.json",
   "manifestVersion": "1.25",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "id": "${BOT_APP_ID}",
   "developer": {
     "name": "JLKE Shellsoft Team",
@@ -12,7 +12,7 @@
   "name": { "short": "Miles", "full": "Miles – Intelligence behind every milestone" },
   "description": {
     "short": "Knows why each project task exists.",
-    "full": "Miles links every Planner task to the requirements, decisions, prerequisites and risks behind it. Ask what a customer's change would affect; Miles traces the links, explains with sources and proposes. Nothing changes until the project manager approves. Concept build with synthetic data."
+    "full": "Miles links every Planner task to the requirements, decisions, prerequisites and risks behind it. Ask what a customer's change would affect; Miles traces the links, explains with sources and proposes. It also drafts project kickoffs with lessons from earlier projects, and captures decisions from project channels (it reads a channel only in teams where it is installed). Nothing changes until the project manager approves. Concept build with synthetic data."
   },
   "icons": { "color": "color.png", "outline": "outline.png" },
   "accentColor": "#1F4E79",
@@ -28,6 +28,8 @@
           "scopes": ["personal", "team", "groupChat"],
           "commands": [
             { "title": "What does this change affect?", "description": "Paste a customer's request; Miles traces its impact." },
+            { "title": "Kick off a project", "description": "Project managers: draft a kickoff from the proposal and bill of materials." },
+            { "title": "Capture the decisions from this channel", "description": "In a project channel: Miles finds the decisions and links them to tasks." },
             { "title": "Why does this task exist?", "description": "Ask which requirement or decision a task comes from." },
             { "title": "My projects", "description": "List the projects you are on and your role." }
           ]
@@ -36,5 +38,11 @@
     }
   ],
   "permissions": ["identity", "messageTeamMembers"],
+  "webApplicationInfo": { "id": "${BOT_APP_ID}", "resource": "api://${BOT_HOST}/${BOT_APP_ID}" },
+  "authorization": {
+    "permissions": {
+      "resourceSpecific": [{ "name": "ChannelMessage.Read.Group", "type": "Application" }]
+    }
+  },
   "validDomains": ["${BOT_HOST}"]
 }

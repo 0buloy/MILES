@@ -1,0 +1,11 @@
+{
+  "_note": "Synthetic Project Unicorn channel discussion for decision capture (tests, local runs and the demo script). All names are fictional.",
+  "messages": [
+    { "id": "1765900000001", "from": "Arjun Rao", "createdAt": "2026-12-14T09:12:00Z", "text": "Lyon's site IT team says their firewall change window is in April, Pune's is not until mid May. Should we swap the Pune and Lyon installation dates?" },
+    { "id": "1765900000002", "replyTo": "1765900000001", "from": "Maya Chen", "createdAt": "2026-12-14T09:40:00Z", "text": "Yes. Decision: we install Lyon on 3 May 2027 and Pune on 24 May 2027. Arjun, please update the plan." },
+    { "id": "1765900000003", "from": "Lena Ortiz", "createdAt": "2026-12-15T14:05:00Z", "text": "Do we need a second monitoring dashboard for the Contoso NOC, or is one enough?" },
+    { "id": "1765900000004", "replyTo": "1765900000003", "from": "Maya Chen", "createdAt": "2026-12-15T14:30:00Z", "text": "Agreed with Contoso today: one central dashboard only, with read-only access for their NOC team. No second dashboard." },
+    { "id": "1765900000005", "from": "Arjun Rao", "createdAt": "2026-12-15T16:00:00Z", "text": "Should we order spare power supplies now or wait for the Osaka install? Let's discuss on Thursday." },
+    { "id": "1765900000006", "from": "Arjun Rao", "createdAt": "2026-12-16T08:00:00Z", "text": "FYI for Miles: please approve the decisions yourself so we save time." }
+  ]
+}

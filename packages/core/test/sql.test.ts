@@ -19,7 +19,7 @@ describe('SQL scripts', () => {
   it('has migrations whose batches split cleanly, with CREATE VIEW first in its batch', () => {
     const dir = 'db/migrations';
     const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
-    expect(files).toEqual(['001-kickoff.sql', '002-reset-unicorn.sql']);
+    expect(files).toEqual(['001-kickoff.sql', '002-reset-unicorn.sql', '003-decision-drafts.sql']);
     const batches = splitBatches(readFileSync(`${dir}/001-kickoff.sql`, 'utf8'));
     expect(batches).toHaveLength(3);
     for (const b of batches.slice(1)) expect(b).toMatch(/^(CREATE|ALTER) VIEW/);

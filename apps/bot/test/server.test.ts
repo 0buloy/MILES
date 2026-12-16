@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { InProcessToolExecutor } from '@miles/core';
 import { startServer } from '@microsoft/agents-hosting-express';
-import { createMilesApp } from '../src/app.js';
+import { createMilesApp, placeFrom } from '../src/app.js';
 import { call, caller, IDS, makeDeps, ScriptedModel, unicornDraft, withUnicornPlan } from '../../../packages/core/test/helpers.js';
 
 /**
@@ -135,5 +135,41 @@ describe('bot endpoint (no Teams, no model key)', () => {
     expect(done).toContain('PRE-UNI-01');
     expect(done).not.toContain('RSK-UNI-01');
     expect(planner.created.filter((t) => t.planId === 'plan-uni')).toHaveLength(4);
+  });
+
+  it('ignores channel messages that do not mention Miles', async () => {
+    replies.length = 0;
+    const activity = {
+      type: 'message', id: '1765900000099', channelId: 'msteams', serviceUrl: connectorUrl,
+      from: { id: '29:arjun', name: 'Arjun Rao', aadObjectId: IDS.arjun }, recipient: { id: '28:miles', name: 'Miles' },
+      conversation: { id: '19:general@thread.tacv2;messageid=1765900000099', conversationType: 'channel' },
+      channelData: { team: { aadGroupId: '00000000-0000-0000-0000-00000000a11c' }, channel: { id: '19:general@thread.tacv2' } },
+      text: 'Lunch at 12?',
+    };
+    const res = await fetch(`${botUrl}/api/messages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(activity) });
+    expect(res.status).toBeLessThan(300);
+    expect(replies.filter((r) => r.type === 'message')).toHaveLength(0);
+  });
+});
+
+describe('placeFrom', () => {
+  const ctx = (conversationId: string, id: string) =>
+    ({
+      activity: {
+        id,
+        conversation: { id: conversationId, conversationType: 'channel' },
+        channelData: { team: { aadGroupId: '00000000-0000-0000-0000-00000000a11c' }, channel: { id: '19:general@thread.tacv2' } },
+      },
+    }) as never;
+
+  it('reads the channel for a new post and the thread for a reply', () => {
+    expect(placeFrom(ctx('19:general@thread.tacv2;messageid=111', '111'))).toEqual({ teamGroupId: '00000000-0000-0000-0000-00000000a11c', channelId: '19:general@thread.tacv2' });
+    expect(placeFrom(ctx('19:general@thread.tacv2;messageid=111', '222'))).toEqual({
+      teamGroupId: '00000000-0000-0000-0000-00000000a11c', channelId: '19:general@thread.tacv2', threadId: '111',
+    });
+  });
+
+  it('has no place in a personal chat', () => {
+    expect(placeFrom({ activity: { id: '1', conversation: { id: 'a:1', conversationType: 'personal' } } } as never)).toBeUndefined();
   });
 });

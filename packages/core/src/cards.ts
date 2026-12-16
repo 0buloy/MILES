@@ -1,5 +1,5 @@
 import { kickoffCounts, lessonsOf } from './kickoff.js';
-import type { ChangeRequest, KickoffDraft, KickoffItem, KickoffKind, MemoryRecord } from './types.js';
+import type { ChangeRequest, DraftKind, KickoffDraft, KickoffItem, MemoryRecord } from './types.js';
 
 /** Adaptive Card JSON (schema 1.5, Universal Actions). */
 export type AdaptiveCard = Record<string, unknown> & { type: 'AdaptiveCard' };
@@ -79,16 +79,24 @@ export function decisionCard(change: ChangeRequest, deciderName: string): Adapti
   ]);
 }
 
-const KIND_HEADINGS: Array<[KickoffKind, string]> = [
+const KIND_HEADINGS: Array<[DraftKind, string]> = [
   ['requirement', 'Requirements'],
   ['prerequisite', 'Prerequisites'],
   ['task', 'Tasks'],
   ['risk', 'Risks'],
+  ['decision', 'Decisions'],
 ];
+
+/** The headings a draft shows: a kickoff's four kinds, or decisions. */
+const headingsFor = (draft: KickoffDraft) => KIND_HEADINGS.filter(([k]) => (draft.purpose === 'decisions' ? k === 'decision' : k !== 'decision'));
 
 /** Why an item exists, in words: what points to it in the draft and what it was learned from. */
 function itemReason(item: KickoffItem, items: KickoffItem[], projectNames: Record<string, string>, lessonProjects: Record<string, string>): string {
   const parts: string[] = [];
+  if (item.kind === 'decision') {
+    const affects = item.links.map((l) => l.to);
+    return affects.length ? `Affects ${affects.join(', ')}` : 'Not linked to a task or requirement';
+  }
   for (const other of items) {
     for (const l of other.links) {
       if (l.to !== item.ref) continue;
@@ -115,21 +123,29 @@ export function kickoffCard(
   opts: { canApprove: boolean; projectName: string; projectNames?: Record<string, string>; lessonProjects?: Record<string, string> },
 ): AdaptiveCard {
   const counts = kickoffCounts(draft.items);
+  const decisions = draft.purpose === 'decisions';
   const body: unknown[] = [
-    text(`Kickoff draft ${draft.id}: ${opts.projectName}`, { weight: 'Bolder', size: 'Medium' }),
-    text('Review the items. Untick anything you do not want, then approve. Records and Microsoft Planner tasks are created only after you approve.', {
-      isSubtle: true,
-      size: 'Small',
-    }),
-    { type: 'FactSet', facts: KIND_HEADINGS.map(([k, h]) => ({ title: h, value: String(counts[k]) })) },
+    text(decisions ? `Decisions captured ${draft.id}: ${opts.projectName}` : `Kickoff draft ${draft.id}: ${opts.projectName}`, { weight: 'Bolder', size: 'Medium' }),
+    text(
+      decisions
+        ? 'Review the decisions Miles found in this discussion. Untick anything that was not really decided, then approve. Decision records are created and linked only after you approve.'
+        : 'Review the items. Untick anything you do not want, then approve. Records and Microsoft Planner tasks are created only after you approve.',
+      { isSubtle: true, size: 'Small' },
+    ),
+    ...(decisions ? [] : [{ type: 'FactSet', facts: headingsFor(draft).map(([k, h]) => ({ title: h, value: String(counts[k]) })) }]),
   ];
-  for (const [kind, heading] of KIND_HEADINGS) {
+  for (const [kind, heading] of headingsFor(draft)) {
     const items = draft.items.filter((i) => i.kind === kind);
     if (!items.length) continue;
     body.push(text(heading, { weight: 'Bolder', spacing: 'Medium' }));
     for (const item of items) {
       const reason = itemReason(item, draft.items, opts.projectNames ?? {}, opts.lessonProjects ?? {});
-      const meta = [item.severity ? `${item.severity} severity` : '', item.dueDate ? `due ${item.dueDate}` : '', item.source].filter(Boolean).join(' · ');
+      const meta = [
+        item.severity ? `${item.severity} severity` : '',
+        item.dueDate ? `due ${item.dueDate}` : '',
+        item.decidedOn ? `decided ${item.decidedOn}` : '',
+        item.sourceUrl ? `[${item.source}](${item.sourceUrl})` : item.source,
+      ].filter(Boolean).join(' · ');
       body.push({
         type: 'Container',
         spacing: 'Small',
@@ -137,13 +153,14 @@ export function kickoffCard(
           opts.canApprove
             ? { type: 'Input.Toggle', id: `${KICKOFF_TOGGLE_PREFIX}${item.ref}`, title: item.title, value: 'true', valueOn: 'true', valueOff: 'false', wrap: true }
             : text(`• ${item.title}`),
+          ...(item.kind === 'decision' && item.detail ? [text(item.detail, { size: 'Small', spacing: 'None' })] : []),
           ...(reason ? [text(reason, { size: 'Small', spacing: 'None' })] : []),
           text(`_${meta}_`, { size: 'Small', isSubtle: true, spacing: 'None' }),
         ],
       });
     }
   }
-  if (!opts.canApprove) body.push(text('Read-only: only the project manager or deputy can approve a kickoff.', { isSubtle: true, size: 'Small' }));
+  if (!opts.canApprove) body.push(text(`Read-only: only the project manager or deputy can approve ${decisions ? 'decisions' : 'a kickoff'}.`, { isSubtle: true, size: 'Small' }));
   return card(
     body,
     opts.canApprove
@@ -164,17 +181,21 @@ export function selectedKickoffRefs(data: Record<string, unknown>): string[] | u
 
 /** Replaces the kickoff card after a decision, so nobody can approve twice. Lists what was created. */
 export function kickoffDoneCard(draft: KickoffDraft, deciderName: string, projectName: string): AdaptiveCard {
+  const label = draft.purpose === 'decisions' ? 'Decisions' : 'Kickoff';
   if (draft.status !== 'approved') {
     return card([
-      text(`Kickoff ${draft.id}: ${projectName}`, { weight: 'Bolder' }),
+      text(`${label} ${draft.id}: ${projectName}`, { weight: 'Bolder' }),
       text(`❌ Rejected by ${deciderName}${draft.decidedAt ? ` on ${draft.decidedAt.slice(0, 10)}` : ''}. Nothing was created.`),
     ]);
   }
   const ids = draft.result?.ids ?? {};
   const created = draft.items.filter((i) => ids[i.ref]);
   const counts = kickoffCounts(created);
-  const summary = KIND_HEADINGS.filter(([k]) => counts[k] > 0).map(([k, h]) => `${counts[k]} ${h.toLowerCase()}`).join(', ');
-  const planner = draft.result
+  const summary = headingsFor(draft).filter(([k]) => counts[k] > 0).map(([k, h]) => `${counts[k]} ${h.toLowerCase()}`).join(', ');
+  const notes = draft.result?.plannerNotesUpdated ?? 0;
+  const planner = draft.purpose === 'decisions'
+    ? `${notes ? `${notes} Microsoft Planner task${notes === 1 ? '' : 's'} now mention the decision in their notes.` : 'No linked task has a Planner task to update.'}${draft.result?.plannerFailures ? ` ${draft.result.plannerFailures} could not be updated.` : ''}`
+    : draft.result
     ? draft.result.plannerFailures
       ? `${draft.result.plannerTasks} Microsoft Planner tasks created; ${draft.result.plannerFailures} could not be created (try again later or add them by hand).`
       : draft.result.plannerTasks
@@ -182,7 +203,7 @@ export function kickoffDoneCard(draft: KickoffDraft, deciderName: string, projec
         : 'No Planner plan is linked to this project yet, so no Planner tasks were created.'
     : '';
   return card([
-    text(`Kickoff ${draft.id}: ${projectName}`, { weight: 'Bolder' }),
+    text(`${label} ${draft.id}: ${projectName}`, { weight: 'Bolder' }),
     text(`✅ Approved by ${deciderName}${draft.decidedAt ? ` on ${draft.decidedAt.slice(0, 10)}` : ''}. Created ${summary}.`),
     ...(planner ? [text(planner, { isSubtle: true, size: 'Small' })] : []),
     ...created.map((i) => text(`**${ids[i.ref]}** ${i.title}`, { size: 'Small', spacing: 'None' })),

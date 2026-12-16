@@ -1,7 +1,7 @@
 import type {
   ChangeRequest,
   KickoffDraft,
-  KickoffKind,
+  DraftKind,
   Lesson,
   Link,
   LinkType,
@@ -55,7 +55,7 @@ export interface MilesRepository {
 }
 
 /** ID prefixes by kind, e.g. REQ-UNI-01. */
-export const ID_PREFIX: Record<KickoffKind, string> = { requirement: 'REQ', prerequisite: 'PRE', task: 'TSK', risk: 'RSK' };
+export const ID_PREFIX: Record<DraftKind, string> = { requirement: 'REQ', prerequisite: 'PRE', task: 'TSK', risk: 'RSK', decision: 'DEC' };
 
 /** Next free IDs for new records, given the IDs a project already uses. Numbers are two digits or more. */
 export function allocateIds(projectId: string, records: Array<Pick<NewRecord, 'ref' | 'kind'>>, existingIds: Iterable<string>): Record<string, string> {

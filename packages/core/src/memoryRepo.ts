@@ -97,7 +97,7 @@ export class MemoryRepository implements MilesRepository {
   }
 
   async createKickoffDraft(draft: Omit<KickoffDraft, 'id' | 'createdAt'>): Promise<KickoffDraft> {
-    const id = `KO-${String(this.nextKickoff++).padStart(3, '0')}`;
+    const id = `${draft.purpose === 'decisions' ? 'DC' : 'KO'}-${String(this.nextKickoff++).padStart(3, '0')}`;
     const created: KickoffDraft = { ...structuredClone(draft), id, createdAt: new Date().toISOString() };
     this.kickoffs.set(id, created);
     return structuredClone(created);

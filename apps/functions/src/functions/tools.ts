@@ -1,5 +1,15 @@
 import { app, type HttpRequest, type HttpResponseInit, type InvocationContext } from '@azure/functions';
-import { runCardAction, runModelTool, toErrorBody, toolDepsFromEnv, type ToolDeps, type ToolRequestBody, type ToolResponseBody } from '@miles/core';
+import {
+  assertPlace,
+  runCardAction,
+  runModelTool,
+  toErrorBody,
+  toolDepsFromEnv,
+  type TeamsPlace,
+  type ToolDeps,
+  type ToolRequestBody,
+  type ToolResponseBody,
+} from '@miles/core';
 
 /**
  * Miles tools. Only the bot calls these (function key now, its managed identity later).
@@ -17,7 +27,17 @@ const getDeps = () =>
 function readBody(body: unknown): ToolRequestBody {
   const b = body as Partial<ToolRequestBody> | null;
   if (!b || typeof b.caller?.aadObjectId !== 'string' || !b.caller.aadObjectId) throw new Error('Request needs caller.aadObjectId.');
-  return { caller: { aadObjectId: b.caller.aadObjectId }, args: b.args ?? {} };
+  // The channel the person asked in, as the bot read it from the Teams activity. Dropped if malformed.
+  let place: TeamsPlace | undefined;
+  if (b.caller.place) {
+    try {
+      assertPlace(b.caller.place);
+      place = { teamGroupId: b.caller.place.teamGroupId, channelId: b.caller.place.channelId, ...(b.caller.place.threadId ? { threadId: b.caller.place.threadId } : {}) };
+    } catch {
+      place = undefined;
+    }
+  }
+  return { caller: { aadObjectId: b.caller.aadObjectId, ...(place ? { place } : {}) }, args: b.args ?? {} };
 }
 
 async function handle(

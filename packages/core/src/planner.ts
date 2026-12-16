@@ -14,6 +14,8 @@ export interface PlannerClient {
   createTask(task: NewPlannerTask): Promise<{ id: string }>;
   /** Deletes a task Miles created. Used only by the admin demo reset. */
   deleteTask(id: string): Promise<void>;
+  /** Adds a paragraph to the end of a task's notes, e.g. a decision that now explains it. */
+  appendNotes(id: string, text: string): Promise<void>;
 }
 
 /** Microsoft Graph with the Miles app identity (application permission Tasks.ReadWrite.All). */
@@ -52,6 +54,17 @@ export class GraphPlannerClient implements PlannerClient {
     return { id: created.id };
   }
 
+  async appendNotes(id: string, text: string): Promise<void> {
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new Error('Invalid Planner task ID.');
+    const details = await this.graph.request<{ '@odata.etag': string; description?: string | null }>('GET', `/planner/tasks/${id}/details`);
+    const etag = details.headers.get('ETag') ?? details.body['@odata.etag'];
+    const current = details.body.description ?? '';
+    await this.graph.request('PATCH', `/planner/tasks/${id}/details`, {
+      body: { description: current ? `${current}\n\n${text}` : text },
+      headers: { 'If-Match': etag },
+    });
+  }
+
   async deleteTask(id: string): Promise<void> {
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new Error('Invalid Planner task ID.');
     try {
@@ -76,6 +89,11 @@ export class FakePlannerClient implements PlannerClient {
   }
 
   readonly deleted: string[] = [];
+  readonly appended: Array<{ id: string; text: string }> = [];
+
+  async appendNotes(id: string, text: string): Promise<void> {
+    this.appended.push({ id, text });
+  }
 
   async deleteTask(id: string): Promise<void> {
     this.deleted.push(id);

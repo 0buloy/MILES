@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { MemoryChannelReader, type ChannelMessage } from '../src/channels.js';
 import { loadKnowledgeDir, MemoryKnowledgeSearch } from '../src/knowledge.js';
 import type { ModelClient, ModelRequest, ModelTurn } from '../src/llm.js';
 import { MemoryRepository } from '../src/memoryRepo.js';
@@ -25,6 +26,7 @@ export function makeDeps(mutate?: (seed: SeedData) => void): ToolDeps & { planne
     repo: new MemoryRepository(seed, identities),
     knowledge: new MemoryKnowledgeSearch(loadKnowledgeDir(root('knowledge'))),
     planner: new FakePlannerClient(),
+    channels: new MemoryChannelReader((JSON.parse(readFileSync(root('db/seed/unicorn-channel.json'), 'utf8')) as { messages: ChannelMessage[] }).messages),
   };
 }
 
@@ -76,4 +78,14 @@ export function unicornDraft() {
       { ref: 'k1', kind: 'risk', title: 'Site power feeds not ready', severity: 'medium', source: 'Unicorn Bill of Materials v1, "BOM-2 Rack and cabling kits"', links: [] },
     ],
   };
+}
+
+/** The Project Unicorn team and channel, as the bot reads them from a Teams activity. */
+export const UNI_GROUP = '00000000-0000-0000-0000-00000000a11c';
+export const unicornChannel = { teamGroupId: UNI_GROUP, channelId: '19:general@thread.tacv2' };
+
+/** Unicorn with a team (group ID) and a Planner plan, so decisions can be captured in its channel. */
+export function withUnicornTeam(seed: SeedData): void {
+  withUnicornPlan(seed);
+  seed.projects.find((p) => p.id === 'UNI')!.groupId = UNI_GROUP;
 }

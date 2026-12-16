@@ -19,8 +19,9 @@ class FakeTenant implements Graph {
   users = new Map<string, { id: string; userPrincipalName: string; assignedLicenses: Array<{ skuId: string }> }>();
   teams = new Map<string, { members: string[] }>();
   plans = new Map<string, string>();
-  apps: Array<{ id: string; distributionMethod: string }> = [];
-  installed = new Set<string>();
+  apps: Array<{ id: string; distributionMethod: string; appDefinitions?: Array<{ version: string }> }> = [];
+  /** Team group ID → installed version of the Miles app. */
+  installed = new Map<string, string>();
   seats = 25;
   /** Member adds that answer 404 before succeeding, as a team still provisioning does. */
   memberAddFailures = 0;
@@ -91,10 +92,21 @@ class FakeTenant implements Graph {
       return ok({ id }, {}, 201);
     }
     if (method === 'GET' && path.startsWith('/appCatalogs/teamsApps')) return ok({ value: this.apps });
+    const latest = () => this.apps[0]?.appDefinitions?.at(-1)?.version ?? '0.1.1';
+    m = /^\/teams\/([^/]+)\/installedApps\?/.exec(path);
+    if (method === 'GET' && m) {
+      const v = this.installed.get(m[1]!);
+      return ok({ value: v ? [{ id: `inst-${m[1]}`, teamsAppDefinition: { version: v } }] : [] });
+    }
     m = /^\/teams\/([^/]+)\/installedApps$/.exec(path);
     if (method === 'POST' && m) {
       if (this.installed.has(m[1]!)) throw new GraphError(method, path, 409, 'conflict');
-      this.installed.add(m[1]!);
+      this.installed.set(m[1]!, latest());
+      return ok(undefined);
+    }
+    m = /^\/teams\/([^/]+)\/installedApps\/[^/]+\/upgrade$/.exec(path);
+    if (method === 'POST' && m) {
+      this.installed.set(m[1]!, latest());
       return ok(undefined);
     }
     throw new Error(`Unexpected ${method} ${path}`);
@@ -227,10 +239,17 @@ describe('installing the Teams app', () => {
 
   it('installs into each team and treats an existing install as done', async () => {
     const tenant = new FakeTenant();
-    tenant.apps = [{ id: 'catalog-app-1', distributionMethod: 'organization' }];
-    tenant.installed.add(guid(2));
-    const result = await installMilesApp(tenant, BOT, { PHX: guid(1), UNI: guid(2) });
-    expect(result).toEqual({ teamsAppId: 'catalog-app-1', installed: { PHX: 'installed', UNI: 'already' } });
+    tenant.apps = [{ id: 'catalog-app-1', distributionMethod: 'organization', appDefinitions: [{ version: '0.2.0' }] }];
+    tenant.installed.set(guid(2), '0.2.0');
+    tenant.installed.set(guid(3), '0.1.1');
+    const result = await installMilesApp(tenant, BOT, { PHX: guid(1), UNI: guid(2), OLD: guid(3) });
+    expect(result).toEqual({ teamsAppId: 'catalog-app-1', version: '0.2.0', installed: { PHX: 'installed', UNI: 'already', OLD: 'upgraded' } });
+    // Installs and upgrades grant the team-scoped permission to read channel messages.
+    const writes = tenant.calls.filter((c) => c.method === 'POST');
+    expect(writes).toHaveLength(2);
+    for (const w of writes) {
+      expect(w.options.body).toMatchObject({ consentedPermissionSet: { resourceSpecificPermissions: [{ permissionValue: 'ChannelMessage.Read.Group', permissionType: 'application' }] } });
+    }
     expect(tenant.calls[0]!.path).toContain(encodeURIComponent(`externalId eq '${BOT}'`));
   });
 
