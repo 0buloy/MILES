@@ -16,7 +16,8 @@ These run the real bot code against the live model and the live Miles tools (Azu
    SCOPE=$(az cognitiveservices account show -g miles-rg -n miles-foundry-ohzuoo --query id -o tsv)
    az role assignment create --assignee-object-id $ME --assignee-principal-type User --role "Cognitive Services OpenAI User" --scope $SCOPE
    ```
-3. For kickoff and decisions, reset Unicorn: `POST /api/setup/reset-kickoff` with `{"projectId":"UNI"}` and the master key.
+3. Run `npm run build`. The bot code loads `@miles/core` from `packages/core/dist`, so a live run tests the last build; the harness refuses to start when the source is newer.
+4. For kickoff and decisions, reset Unicorn: `POST /api/setup/reset-kickoff` with `{"projectId":"UNI"}` and the master key.
 
 ## Run
 The demo users' and the demo channel's IDs stay out of this public repo. They are in Key Vault as `e2e-ids`.

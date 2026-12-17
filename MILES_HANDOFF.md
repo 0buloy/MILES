@@ -54,7 +54,7 @@ Storyboard and script doc: https://claude.ai/artifact/HejuaoEShwGc3uAqFoe7xw
 - Set `NODE_USE_ENV_PROXY=1` and `NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt` behind the cloud proxy.
 
 ## Status and next steps
-- **Build (16 Dec):** all three features are built, deployed and pass their live end-to-end tests. Change impact passed 10/10, kickoff 6/6 and decision capture 6/6. The apps are stopped for the night. Details and next steps are in [docs/resume.md](docs/resume.md).
+- **Build (16 Dec):** all three features are built, deployed and pass their live end-to-end tests. Change impact passed 10/10, kickoff 6/6 and decision capture 6/6. On 17 Dec the decision-capture gaps were fixed, the chat model's rate limit was raised, and change impact (9/9 without the Planner approval) and decision capture (7/7) passed again; the apps are running. Details and next steps are in [docs/resume.md](docs/resume.md).
 - **Submission items below are as of 11 Dec and have not been re-checked since.** Confirm with the user which are done.
 - **Blueprint (11 Dec):** paste the Blueprint text into Hack Journey Step 2 and upload the brief PDF, diagram and video; save a draft, then submit.
 - **Still to fill in:**

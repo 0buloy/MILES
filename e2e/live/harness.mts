@@ -6,6 +6,7 @@
  * The demo users' and the demo channel's IDs are not in this public repo. They come from MILES_E2E_IDS
  * (JSON, kept in Key Vault as the secret e2e-ids). See e2e/live/README.md.
  */
+import './fresh-core.mts'; // first: refuse a stale @miles/core build
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createRequire } from 'node:module';

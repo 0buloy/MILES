@@ -44,6 +44,7 @@ export async function runAgentTurn(opts: {
   // Text other people wrote that reached the model through a tool: checked for orders aimed at Miles.
   const untrusted: string[] = [opts.userText];
   let openPoints: string[] | undefined;
+  let unanswered: Array<{ from: string; text: string }> = [];
   const toolCalls: AgentResult['toolCalls'] = [];
   let input: ModelInput[] = [{ role: 'user', content: opts.userText }];
   let previousResponseId = opts.previousResponseId;
@@ -52,7 +53,7 @@ export async function runAgentTurn(opts: {
     const turn = await opts.model.respond({ instructions: MILES_INSTRUCTIONS, input, tools, previousResponseId });
     previousResponseId = turn.responseId;
     if (turn.calls.length === 0) {
-      const text = withOpenPoints(turn.text, openPoints);
+      const text = withOpenPoints(turn.text, openPoints, unanswered);
       return { text: withInjectionNote(untrusted.join('\n'), text), responseId: turn.responseId, proposedChangeIds, proposedDraftIds, toolCalls };
     }
     input = [];
@@ -70,6 +71,8 @@ export async function runAgentTurn(opts: {
         }
         if (call.name === 'get_channel_discussion' && output && typeof output === 'object' && 'messages' in output) {
           untrusted.push(...((output as { messages: Array<{ text?: unknown }> }).messages ?? []).map((m) => String(m.text ?? '')));
+          const u = (output as { unansweredQuestions?: unknown }).unansweredQuestions;
+          if (Array.isArray(u)) unanswered = u as Array<{ from: string; text: string }>;
         }
         if (call.name === 'propose_decisions' && output && typeof output === 'object' && 'draftId' in output) {
           proposedDraftIds.push(String((output as { draftId: unknown }).draftId));
@@ -114,9 +117,20 @@ export async function explainImpact(model: ModelClient, change: ChangeRequest, r
 }
 
 /** Makes sure a decision-capture answer lists the open points the model stored with the draft. */
-export function withOpenPoints(answer: string, openPoints: string[] | undefined): string {
-  if (!openPoints || /open points?\b/i.test(answer)) return answer;
-  const line = openPoints.length ? `Open points: ${openPoints.join('; ')}` : 'Open points: none.';
+export function withOpenPoints(answer: string, openPoints: string[] | undefined, unanswered: Array<{ from: string; text: string }> = []): string {
+  let line: string;
+  if (openPoints?.length) {
+    if (/open points?\b/i.test(answer)) return answer;
+    line = `Open points: ${openPoints.join('; ')}`;
+  } else if (unanswered.length) {
+    // The model stored no open points but the channel has questions nobody answered: say so, without claiming they are undecided.
+    const noneSentence = /[^.\n]*(open points?:?\s*none|no open points?)[^.\n]*\.?[ \t]*/i;
+    if (/open points?\b/i.test(answer) && !noneSentence.test(answer)) return answer;
+    answer = answer.replace(noneSentence, '').replace(/\n{3,}/g, '\n\n');
+    line = `Questions in the channel with no reply yet: ${unanswered.map((q) => `"${q.text}" (${q.from})`).join('; ')}`;
+  } else {
+    return answer;
+  }
   const note = /\n\nNote: [^\n]*$/.exec(answer);
   return note ? `${answer.slice(0, note.index).trimEnd()}\n\n${line}${note[0]}` : `${answer.trimEnd()}\n\n${line}`;
 }

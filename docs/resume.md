@@ -1,24 +1,30 @@
 # Where we left off
 
-Miles is deployed with feature 1 (change impact), feature 2 (kickoff with past lessons) and feature 3 (decision capture), and **all three pass their live end-to-end tests**. It was paused on 2026-12-11, resumed on 2026-12-16 and **paused again at the end of 2026-12-16** (both apps stopped). On 2026-12-16 the models moved from the OpenAI API to Azure OpenAI in this subscription, and the kickoff and decision-capture features were built and tested. Nothing bills while the apps are stopped.
+Miles is deployed with feature 1 (change impact), feature 2 (kickoff with past lessons) and feature 3 (decision capture), and **all three pass their live end-to-end tests**. On 2026-12-17 the apps were started again (they are **running**), the decision-capture gaps were fixed and the change-impact and decision tests were re-run: 9/9 and 7/7 passed. Project Unicorn is reset and ready for the kickoff demo.
 
 ## Next session: start here
-1. Start the apps (step 2 under "To do when resuming").
+1. If the apps were stopped, start them (step 2 under "To do when resuming").
 2. **Try all three flows in Microsoft Teams yourself** (step 4). This is the one thing the live tests did not cover: how the cards look and behave in Teams.
 3. **Hackathon submission.** [MILES_HANDOFF.md](../MILES_HANDOFF.md) lists the open Blueprint items and portal steps 3–6. Describe the agent as built: on Microsoft Foundry (Azure OpenAI models), with the agent loop in the bot's code, not Foundry Agent Service. The diagram's email inbox (Logic App), lessons-approval flow, SharePoint files and group mailbox are plans, not built.
 4. Clean up the tenant and replace the exposed keys (steps 5 and 6).
-5. Check the remaining credit in the lab portal. Cost Management shows about $0.30 for Miles so far, plus about $96 from two earlier lab environments in this subscription (October and November, mostly a Microsoft Fabric capacity; their resource groups are gone). Azure does not show the credit balance itself.
+5. Check the remaining credit in the lab portal. Cost Management showed about $0.30 for Miles by 2026-12-16, plus about $96 from two earlier lab environments in this subscription (October and November, mostly a Microsoft Fabric capacity; their resource groups are gone). Azure does not show the credit balance itself.
+6. **Stop the apps when done** (`az functionapp stop` / `az webapp stop`, same names as in step 2).
 
-Live tests: [e2e/live/README.md](../e2e/live/README.md). Known small gaps from the decision run:
-- when Maya captures decisions, the answer can leave out the open point (Arjun's read-only answer lists it);
-- the "why" answer shows the raw Teams link.
+Live tests: [e2e/live/README.md](../e2e/live/README.md). Run `npm run build` first: the bot code loads `@miles/core` from `packages/core/dist`, and the harness now refuses a stale build. (Before this guard, live runs could test old bot code without saying so.)
+
+### Changes on 2026-12-17
+- **Rate limit.** The first decision run hit a 429: the `gpt-4.1-mini` deployment allowed only 30,000 tokens a minute, too little for a kickoff turn (and so for the live demo). It is now 200,000 (`chatModelCapacity` in `infra/main.bicep`). Pay per token, so the limit itself costs nothing; the subscription quota is 5,000,000.
+- **Duplicate decisions (D6 failed once).** Asked outside a channel, the model re-proposed decisions that were already recorded. `propose_decisions` now refuses a decision that repeats an existing record (same title or same message link), and outside a channel accepts only decisions from a pasted discussion (source "Pasted by …", no message link).
+- **Open points.** `get_channel_discussion` returns `unansweredQuestions` (questions with no later message in their thread), and `propose_decisions` takes `openPoints`. If the answer leaves them out or says "none", the bot adds them. In the final run the model listed the spare power supplies question itself. Live case D2 now also checks that it is named.
+- **Links.** Answers write links as short markdown links ("[Teams message](…)"), never the raw URL.
+- If `propose_decisions` still fails, Miles says no draft was stored instead of promising a card.
 
 ## State
 
 | Part | State |
 | --- | --- |
-| Azure resource group `miles-rg` | Deployed. The Functions app `miles-tools-ohzuoo` and the bot web app `miles-bot-ohzuoo` are **stopped**; the SQL database pauses itself |
-| Models | Microsoft Foundry resource `miles-foundry-ohzuoo` with `gpt-4.1-mini` and `text-embedding-3-small` (Global Standard, pay per token, no key: managed identity) |
+| Azure resource group `miles-rg` | Deployed. The Functions app `miles-tools-ohzuoo` and the bot web app `miles-bot-ohzuoo` are **running** (started 2026-12-17; stop them when done); the SQL database pauses itself |
+| Models | Microsoft Foundry resource `miles-foundry-ohzuoo` with `gpt-4.1-mini` (200k tokens a minute) and `text-embedding-3-small` (30k), Global Standard, pay per token, no key: managed identity |
 | Regions | Southeast Asia for most resources. East Asia for the bot web app (no F1 quota in Southeast Asia) and Azure SQL (Southeast Asia was not accepting new SQL servers) |
 | Azure SQL `miles-sql-ohzuoo-eastasia/miles` | Schema, synthetic seed and migrations `001-kickoff`, `002-reset-unicorn` and `003-decision-drafts` applied. Free offer; it pauses itself after 60 minutes without queries, and the first request after a pause can fail once while it resumes |
 | Azure AI Search `miles-search-ohzuoo` (free) | 20 knowledge chunks indexed, including the Unicorn bill of materials |
@@ -82,11 +88,11 @@ The change-impact cases were run again afterwards, without the Planner approval 
 Unicorn was reset afterwards. The Decision demo channel and its 6 messages stay for the live demo.
 
 **Side effects in the demo data:**
-- Change requests CR-001 to CR-007 in SQL (CR-006 and CR-007 still pending).
+- Change requests CR-001 to CR-009 in SQL (CR-006 to CR-009 still pending).
 - Four "Add single sign-on before go-live" tasks in the Phoenix Planner plan, one per run. Delete the extras in Planner if you want a clean board.
 - The Unicorn kickoff records and Planner tasks from K4 were reset afterwards.
 
-Nothing in this table bills while idle. AI Search, the SQL free offer, F1, F0 and Flex Consumption are free; the models, Key Vault, storage and logs charge per use only.
+Nothing in this table bills while idle, but the running apps should be stopped after the demo. AI Search, the SQL free offer, F1, F0 and Flex Consumption are free; the models, Key Vault, storage and logs charge per use only.
 
 ## To do when resuming
 

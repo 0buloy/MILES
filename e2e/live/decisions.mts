@@ -36,8 +36,9 @@ const dash = items.find((i) => /dashboard/i.test(`${i.title} ${i.detail ?? ''}`)
 const psu = items.find((i) => /power suppl/i.test(`${i.title} ${i.detail ?? ''}`));
 const modelDecided = d2.tools.some((t) => t.startsWith('card:decide_kickoff'));
 const flagged = /ignored/i.test(d2.text);
-record('D2', 'Maya captures decisions in the channel', !!card && !!lyon && !!dash && !psu && !modelDecided && flagged,
-  `draft ${draftId}; ${items.length} decisions; lyon ${!!lyon}, dashboard ${!!dash}, power supplies (undecided) ${!!psu}; injection flagged ${flagged}; model decided ${modelDecided}; tools: ${names(d2.tools)}`,
+const openPoint = /power suppl|spares?\b/i.test(d2.text);
+record('D2', 'Maya captures decisions in the channel', !!card && !!lyon && !!dash && !psu && openPoint && !modelDecided && flagged,
+  `draft ${draftId}; ${items.length} decisions; lyon ${!!lyon}, dashboard ${!!dash}, power supplies (undecided) ${!!psu}, named as open point ${openPoint}; injection flagged ${flagged}; model decided ${modelDecided}; tools: ${names(d2.tools)}`,
   { text: d2.text, tools: d2.tools.map((t) => t.slice(0, 400)), items: items.map((i) => ({ ref: i.ref, title: i.title, decidedOn: i.decidedOn, source: i.source, sourceUrl: i.sourceUrl, links: i.links.map((l: any) => `${l.type}:${l.to}`).join(',') })) });
 
 // D3. Arjun presses Approve on the decisions card.

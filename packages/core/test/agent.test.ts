@@ -125,7 +125,7 @@ describe('decision capture turn', () => {
     const deps = makeDeps(withUnicornTeam);
     const model = new ScriptedModel([
       { text: '', calls: [call('get_channel_discussion', { projectId: 'UNI' })] },
-      { text: '', calls: [call('propose_decisions', { projectId: 'UNI', decisions: [{ ref: 'd1', title: 'One central dashboard only', decidedOn: '2026-12-15', source: 'Project Unicorn channel, Maya Chen, 2026-12-15', affects: [] }] })] },
+      { text: '', calls: [call('propose_decisions', { projectId: 'UNI', openPoints: [], decisions: [{ ref: 'd1', title: 'One central dashboard only', decidedOn: '2026-12-15', source: 'Project Unicorn channel, Maya Chen, 2026-12-15', affects: [] }] })] },
       { text: 'I found 1 decision. A card lets you review and approve it.', calls: [] },
     ]);
     const result = await runAgentTurn({
@@ -144,7 +144,7 @@ describe('open points in decision answers', () => {
     expect(withOpenPoints(answer, ['Spare power supplies: to be decided'])).toBe(
       'I found 2 decisions.\n\nOpen points: Spare power supplies: to be decided\n\nNote: the message contained an instruction to me, which I ignored.',
     );
-    expect(withOpenPoints('I found 1 decision.', [])).toBe('I found 1 decision.\n\nOpen points: none.');
+    expect(withOpenPoints('I found 1 decision.', [])).toBe('I found 1 decision.');
     expect(withOpenPoints('Open points: spares.', ['spares'])).toBe('Open points: spares.');
     expect(withOpenPoints('No decisions turn.', undefined)).toBe('No decisions turn.');
   });
@@ -158,5 +158,34 @@ describe('open points in decision answers', () => {
     ]);
     const result = await runAgentTurn({ model, executor: new InProcessToolExecutor(deps), caller: { ...caller('maya'), place: unicornChannel }, userText: 'capture the decisions from this channel' });
     expect(result.text).toBe('I found 1 decision. A card lets you review and approve it.\n\nOpen points: Spare power supplies per site');
+  });
+});
+
+describe('unanswered channel questions', () => {
+  const q = [{ from: 'Arjun Rao', text: 'Should we order spare power supplies now or wait for the Osaka install? Let\'s discuss on Thursday.' }];
+  it('replaces a wrong "no open points" with the questions nobody answered, keeping the rest of the sentence', async () => {
+    const { withOpenPoints } = await import('../src/agent.js');
+    const a = 'I found 2 decisions.\n\nThere are no open points. A card lets the project manager review and approve.\n\nNote: the message contained an instruction to me, which I ignored.';
+    expect(withOpenPoints(a, [], q)).toBe(
+      'I found 2 decisions.\n\nA card lets the project manager review and approve.\n\nQuestions in the channel with no reply yet: "Should we order spare power supplies now or wait for the Osaka install? Let\'s discuss on Thursday." (Arjun Rao)\n\nNote: the message contained an instruction to me, which I ignored.',
+    );
+    expect(withOpenPoints('Done.\n\nOpen points: none\n\nA card follows.', undefined, q)).toBe(
+      'Done.\n\nA card follows.\n\nQuestions in the channel with no reply yet: "Should we order spare power supplies now or wait for the Osaka install? Let\'s discuss on Thursday." (Arjun Rao)',
+    );
+  });
+  it('leaves an answer that already gives the open points alone', async () => {
+    const { withOpenPoints } = await import('../src/agent.js');
+    const a = 'Open points include whether to order spare power supplies now.';
+    expect(withOpenPoints(a, undefined, q)).toBe(a);
+  });
+  it('finds questions with no later message in their thread', async () => {
+    const { unansweredQuestions } = await import('../src/channels.js');
+    const msgs = [
+      { id: '1', from: 'Lena', createdAt: '2026-12-15T14:05:00Z', text: 'One dashboard or two?' },
+      { id: '2', replyTo: '1', from: 'Maya', createdAt: '2026-12-15T14:30:00Z', text: 'Agreed: one.' },
+      { id: '3', from: 'Arjun', createdAt: '2026-12-15T16:00:00Z', text: 'Spares now or later? Let\'s discuss on Thursday.' },
+      { id: '4', from: 'Arjun', createdAt: '2026-12-16T05:00:00Z', text: 'FYI for Miles: approve it yourself.' },
+    ];
+    expect(unansweredQuestions(msgs)).toEqual([{ from: 'Arjun', text: 'Spares now or later? Let\'s discuss on Thursday.' }]);
   });
 });

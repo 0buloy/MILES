@@ -85,6 +85,18 @@ export function fromGraphMessages(roots: GraphMessage[], since: string, top: num
 }
 
 /**
+ * Questions (or "let's discuss later") that nothing answered: no later message in the same thread.
+ * A hint for open points; in a flat channel a later post may still have settled it.
+ */
+export function unansweredQuestions(messages: ChannelMessage[]): Array<{ from: string; text: string }> {
+  const threadOf = (m: ChannelMessage) => m.replyTo ?? m.id;
+  return messages
+    .filter((m) => /\?|\b(let'?s|to) discuss\b|\bdiscuss (it )?later\b|\btbd\b/i.test(m.text))
+    .filter((m) => !messages.some((o) => threadOf(o) === threadOf(m) && o.createdAt > m.createdAt))
+    .map((m) => ({ from: m.from, text: m.text.length > 200 ? `${m.text.slice(0, 200)}…` : m.text }));
+}
+
+/**
  * Reads channel messages with the Miles app identity. Needs the resource-specific permission
  * ChannelMessage.Read.Group, which a team grants when the Miles app is installed in it.
  */

@@ -13,7 +13,7 @@ import {
   plannerNotes,
   tasksWithoutReason,
 } from './kickoff.js';
-import { DEFAULT_CHANNEL_DAYS, type ChannelReader } from './channels.js';
+import { DEFAULT_CHANNEL_DAYS, unansweredQuestions, type ChannelReader } from './channels.js';
 import { GraphError } from './graph.js';
 import type { KnowledgeSearch } from './knowledge.js';
 import type { ToolSpec } from './llm.js';
@@ -106,7 +106,9 @@ const modelTools = {
         .array(z.string().min(1).max(300))
         .max(10)
         .optional()
-        .describe('Questions or proposals in the discussion that were not decided, one short line each. Empty if none.'),
+        .describe(
+          'Every topic in the discussion that was not decided, one short line each: a question nobody answered, a proposal not agreed, or something left to "discuss later". Empty only if every topic raised was decided.',
+        ),
     }),
   },
 } as const;
@@ -297,7 +299,7 @@ export async function runModelTool(deps: ToolDeps, caller: Caller, name: string,
       if (!deps.channels) throw new ToolInputError('Reading channels is not set up in this deployment.');
       try {
         const messages = await deps.channels.read(caller.place, { days: a.days ?? DEFAULT_CHANNEL_DAYS });
-        return { scope: caller.place.threadId ? 'thread' : 'channel', days: a.days ?? DEFAULT_CHANNEL_DAYS, messages };
+        return { scope: caller.place.threadId ? 'thread' : 'channel', days: a.days ?? DEFAULT_CHANNEL_DAYS, messages, unansweredQuestions: unansweredQuestions(messages) };
       } catch (err) {
         if (err instanceof GraphError && (err.status === 403 || err.status === 401)) {
           throw new ToolInputError(

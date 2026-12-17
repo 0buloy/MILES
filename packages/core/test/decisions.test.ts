@@ -21,6 +21,7 @@ async function afterKickoff() {
 
 const decisions = {
   projectId: 'UNI',
+  openPoints: ['Spare power supplies: order now or after Osaka? To discuss Thursday.'],
   decisions: [
     {
       ref: 'd1', title: 'Install Lyon before Pune', detail: 'Lyon on 3 May 2027, Pune on 24 May 2027, because of the firewall change windows. Decided by Maya Chen.',
@@ -108,7 +109,7 @@ describe('propose_decisions and approval', () => {
     const err = await runModelTool(deps, caller('maya'), 'propose_decisions', decisions).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ToolInputError);
     expect((err as Error).message).toContain('outside a channel, decisions can only come from a discussion pasted into this chat');
-    const pasted = { projectId: 'UNI', decisions: [{ ref: 'd1', title: 'Install Lyon before Pune', decidedOn: '2026-12-14', source: 'Pasted by Maya Chen, 2026-12-16', affects: ['TSK-UNI-02'] }] };
+    const pasted = { projectId: 'UNI', openPoints: [], decisions: [{ ref: 'd1', title: 'Install Lyon before Pune', decidedOn: '2026-12-14', source: 'Pasted by Maya Chen, 2026-12-16', affects: ['TSK-UNI-02'] }] };
     expect(await runModelTool(deps, caller('maya'), 'propose_decisions', pasted)).toMatchObject({ decisions: 1 });
   });
 

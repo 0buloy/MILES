@@ -36,7 +36,10 @@ param embeddingModel string = 'text-embedding-3-small'
 @description('Version of embeddingModel to deploy (azure only).')
 param embeddingVersion string = '1'
 
-@description('Rate limit for each model deployment, in thousands of tokens per minute. Pay-per-token: this costs nothing by itself.')
+@description('Rate limit for the chat model deployment, in thousands of tokens per minute. Pay-per-token: this costs nothing by itself. 30 was too low for a kickoff turn.')
+param chatModelCapacity int = 200
+
+@description('Rate limit for the embedding model deployment, in thousands of tokens per minute. Pay-per-token: this costs nothing by itself.')
 param modelCapacity int = 30
 
 @description('Azure AI Search tier. Only one free service is allowed per subscription.')
@@ -346,7 +349,7 @@ resource foundry 'Microsoft.CognitiveServices/accounts@2024-10-01' = if (useAzur
 resource chatDeployment 'Microsoft.CognitiveServices/accounts/deployments@2024-10-01' = if (useAzureModels) {
   parent: foundry
   name: modelName
-  sku: { name: 'GlobalStandard', capacity: modelCapacity }
+  sku: { name: 'GlobalStandard', capacity: chatModelCapacity }
   properties: {
     model: { format: 'OpenAI', name: modelName, version: modelVersion }
     versionUpgradeOption: 'OnceNewDefaultVersionAvailable'
