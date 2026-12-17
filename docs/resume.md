@@ -1,5 +1,7 @@
 # Where we left off
 
+> **2026-12-17: the Azure deployment was deleted to start over.** Resource group `miles-rg` and everything in it are gone, and the Key Vault and Foundry resource were purged, so nothing in Azure bills. The notes below describe the deployment as it was. The code, tests and docs in this repository are unchanged. The demo Microsoft 365 tenant (users, teams, Planner plans, Decision demo channel, Miles app registration, Teams app) was not touched. To deploy again, use `scripts/deploy.sh` (see "Notes" below) and `docs/setup.md`. For the planned rebuild on Foundry Agent Service, see [context-pack.md](context-pack.md).
+
 Miles is deployed with feature 1 (change impact), feature 2 (kickoff with past lessons) and feature 3 (decision capture), and **all three pass their live end-to-end tests**. On 2026-12-17 the apps were started again, the decision-capture gaps were fixed and the change-impact and decision tests were re-run: 9/9 and 7/7 passed. Project Unicorn is reset and ready for the kickoff demo. **The apps were stopped again at the end of 2026-12-17**; nothing bills while they are stopped.
 
 ## Next session: start here

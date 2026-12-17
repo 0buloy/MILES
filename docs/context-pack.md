@@ -178,7 +178,9 @@ Repository `0buloy/miles` (TypeScript monorepo, npm workspaces, Vitest):
 - `infra/main.bicep`, `scripts/deploy.sh`, `scripts/make-app-package.sh`, `appPackage/` (Teams manifest 1.25, app version 0.2.0).
 - `e2e/live/`: live end-to-end tests (change impact 10 cases, kickoff 6, decisions 7), all passing on 2026-12-17. `docs/teams-test-script.md`: manual Teams test script.
 
-Deployed in Azure (resource group `miles-rg`, a time-limited sandbox subscription): Functions app `miles-tools-ohzuoo`, bot web app `miles-bot-ohzuoo` (East Asia, F1), Foundry resource `miles-foundry-ohzuoo`, Azure SQL `miles-sql-ohzuoo-eastasia/miles` (free offer, auto-pause), Azure AI Search `miles-search-ohzuoo` (free), Key Vault `miles-kv-ohzuoo`, Azure Bot `miles-bot-ohzuoo` (F0, Teams channel, single-tenant). A demo Microsoft 365 tenant has the four users, both teams with Planner plans, and the Decision demo channel. The new build can add a Foundry project and agent to the same Foundry resource and keep the rest.
+**Azure: nothing is deployed.** The first build ran in resource group `miles-rg` in a time-limited sandbox subscription. It was deleted on 2026-12-17 to start over, and the Key Vault and Foundry resource were purged. The new build starts from a fresh resource group; `infra/main.bicep` and `scripts/deploy.sh` show what the first build deployed. Lessons on regions and limits are in section 11.
+
+**Still in place (Microsoft 365 demo tenant, not Azure):** the four demo users, both teams with Planner plans, the Decision demo channel in Project Unicorn, the Miles app registration in Microsoft Entra, and the Miles Teams app (version 0.2.0, now without a working bot behind it). The new build can reuse the users, teams and channel; its bot needs a new Azure Bot resource and an updated Teams app package.
 
 ## 10. Visual Studio Code setup
 
