@@ -1,9 +1,9 @@
 # Where we left off
 
-Miles is deployed with feature 1 (change impact), feature 2 (kickoff with past lessons) and feature 3 (decision capture), and **all three pass their live end-to-end tests**. On 2026-12-17 the apps were started again (they are **running**), the decision-capture gaps were fixed and the change-impact and decision tests were re-run: 9/9 and 7/7 passed. Project Unicorn is reset and ready for the kickoff demo.
+Miles is deployed with feature 1 (change impact), feature 2 (kickoff with past lessons) and feature 3 (decision capture), and **all three pass their live end-to-end tests**. On 2026-12-17 the apps were started again, the decision-capture gaps were fixed and the change-impact and decision tests were re-run: 9/9 and 7/7 passed. Project Unicorn is reset and ready for the kickoff demo. **The apps were stopped again at the end of 2026-12-17**; nothing bills while they are stopped.
 
 ## Next session: start here
-1. If the apps were stopped, start them (step 2 under "To do when resuming").
+1. Start the apps (step 2 under "To do when resuming").
 2. **Try all three flows in Microsoft Teams yourself**, following [teams-test-script.md](teams-test-script.md) (scenarios, exact inputs, expected results). This is the one thing the live tests did not cover: how the cards look and behave in Teams.
 3. **Hackathon submission.** [MILES_HANDOFF.md](../MILES_HANDOFF.md) lists the open Blueprint items and portal steps 3–6. Describe the agent as built: on Microsoft Foundry (Azure OpenAI models), with the agent loop in the bot's code, not Foundry Agent Service. The diagram's email inbox (Logic App), lessons-approval flow, SharePoint files and group mailbox are plans, not built.
 4. Clean up the tenant and replace the exposed keys (steps 5 and 6).
@@ -23,7 +23,7 @@ Live tests: [e2e/live/README.md](../e2e/live/README.md). Run `npm run build` fir
 
 | Part | State |
 | --- | --- |
-| Azure resource group `miles-rg` | Deployed. The Functions app `miles-tools-ohzuoo` and the bot web app `miles-bot-ohzuoo` are **running** (started 2026-12-17; stop them when done); the SQL database pauses itself |
+| Azure resource group `miles-rg` | Deployed. The Functions app `miles-tools-ohzuoo` and the bot web app `miles-bot-ohzuoo` are **stopped** (since the end of 2026-12-17); the SQL database pauses itself |
 | Models | Microsoft Foundry resource `miles-foundry-ohzuoo` with `gpt-4.1-mini` (200k tokens a minute) and `text-embedding-3-small` (30k), Global Standard, pay per token, no key: managed identity |
 | Regions | Southeast Asia for most resources. East Asia for the bot web app (no F1 quota in Southeast Asia) and Azure SQL (Southeast Asia was not accepting new SQL servers) |
 | Azure SQL `miles-sql-ohzuoo-eastasia/miles` | Schema, synthetic seed and migrations `001-kickoff`, `002-reset-unicorn` and `003-decision-drafts` applied. Free offer; it pauses itself after 60 minutes without queries, and the first request after a pause can fail once while it resumes |
