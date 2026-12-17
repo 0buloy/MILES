@@ -4,7 +4,7 @@ Miles is deployed with feature 1 (change impact), feature 2 (kickoff with past l
 
 ## Next session: start here
 1. If the apps were stopped, start them (step 2 under "To do when resuming").
-2. **Try all three flows in Microsoft Teams yourself** (step 4). This is the one thing the live tests did not cover: how the cards look and behave in Teams.
+2. **Try all three flows in Microsoft Teams yourself**, following [teams-test-script.md](teams-test-script.md) (scenarios, exact inputs, expected results). This is the one thing the live tests did not cover: how the cards look and behave in Teams.
 3. **Hackathon submission.** [MILES_HANDOFF.md](../MILES_HANDOFF.md) lists the open Blueprint items and portal steps 3–6. Describe the agent as built: on Microsoft Foundry (Azure OpenAI models), with the agent loop in the bot's code, not Foundry Agent Service. The diagram's email inbox (Logic App), lessons-approval flow, SharePoint files and group mailbox are plans, not built.
 4. Clean up the tenant and replace the exposed keys (steps 5 and 6).
 5. Check the remaining credit in the lab portal. Cost Management showed about $0.30 for Miles by 2026-12-16, plus about $96 from two earlier lab environments in this subscription (October and November, mostly a Microsoft Fabric capacity; their resource groups are gone). Azure does not show the credit balance itself.
