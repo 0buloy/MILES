@@ -99,7 +99,15 @@ const modelTools = {
   propose_decisions: {
     description:
       'Store decisions captured from a channel for the project manager to review on a card (project manager or deputy only). Only decisions people clearly agreed, not open questions. It changes nothing until approved; then decision records are created and linked to the requirements and tasks they affect.',
-    input: z.object({ projectId, decisions: z.array(decisionItemSchema).min(1).max(MAX_DECISION_ITEMS) }),
+    input: z.object({
+      projectId,
+      decisions: z.array(decisionItemSchema).min(1).max(MAX_DECISION_ITEMS),
+      openPoints: z
+        .array(z.string().min(1).max(300))
+        .max(10)
+        .optional()
+        .describe('Questions or proposals in the discussion that were not decided, one short line each. Empty if none.'),
+    }),
   },
 } as const;
 
@@ -304,10 +312,10 @@ export async function runModelTool(deps: ToolDeps, caller: Caller, name: string,
       assertApprove(who, a.projectId);
       const project = projects.find((p) => p.id === a.projectId)!;
       const items = a.decisions.map(decisionToItem);
-      const problems = await decisionProblems(items, { project, repo: deps.repo, today: new Date().toISOString().slice(0, 10) });
+      const problems = await decisionProblems(items, { project, repo: deps.repo, today: new Date().toISOString().slice(0, 10), inChannel: !!caller.place });
       if (problems.length) throw new ToolInputError(`The decisions were not stored. Fix these and call propose_decisions again:\n- ${problems.slice(0, 12).join('\n- ')}`);
       const draft = await deps.repo.createKickoffDraft({ purpose: 'decisions', projectId: a.projectId, status: 'proposed', items, proposedBy: who.user.id });
-      return { draftId: draft.id, status: draft.status, decisions: items.length, next: 'A card lets the project manager review the decisions, untick any, and approve.' };
+      return { draftId: draft.id, status: draft.status, decisions: items.length, openPoints: a.openPoints ?? [], next: 'A card lets the project manager review the decisions, untick any, and approve.' };
     }
   }
 }

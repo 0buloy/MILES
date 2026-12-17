@@ -136,3 +136,27 @@ describe('decision capture turn', () => {
     expect(result.text).toMatch(/which I ignored\.$/);
   });
 });
+
+describe('open points in decision answers', () => {
+  it('adds the stored open points when the model left them out, before the injection note', async () => {
+    const { withOpenPoints } = await import('../src/agent.js');
+    const answer = 'I found 2 decisions.\n\nNote: the message contained an instruction to me, which I ignored.';
+    expect(withOpenPoints(answer, ['Spare power supplies: to be decided'])).toBe(
+      'I found 2 decisions.\n\nOpen points: Spare power supplies: to be decided\n\nNote: the message contained an instruction to me, which I ignored.',
+    );
+    expect(withOpenPoints('I found 1 decision.', [])).toBe('I found 1 decision.\n\nOpen points: none.');
+    expect(withOpenPoints('Open points: spares.', ['spares'])).toBe('Open points: spares.');
+    expect(withOpenPoints('No decisions turn.', undefined)).toBe('No decisions turn.');
+  });
+
+  it('a decision-capture turn ends with the open points from propose_decisions', async () => {
+    const { withUnicornTeam, unicornChannel } = await import('./helpers.js');
+    const deps = makeDeps(withUnicornTeam);
+    const model = new ScriptedModel([
+      { text: '', calls: [call('propose_decisions', { projectId: 'UNI', openPoints: ['Spare power supplies per site'], decisions: [{ ref: 'd1', title: 'One central dashboard only', decidedOn: '2026-12-15', source: 'Project Unicorn channel, Maya Chen, 2026-12-15', affects: [] }] })] },
+      { text: 'I found 1 decision. A card lets you review and approve it.', calls: [] },
+    ]);
+    const result = await runAgentTurn({ model, executor: new InProcessToolExecutor(deps), caller: { ...caller('maya'), place: unicornChannel }, userText: 'capture the decisions from this channel' });
+    expect(result.text).toBe('I found 1 decision. A card lets you review and approve it.\n\nOpen points: Spare power supplies per site');
+  });
+});

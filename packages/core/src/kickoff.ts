@@ -164,8 +164,14 @@ export function tasksWithoutReason(items: KickoffItem[]): KickoffItem[] {
  * Checks captured decisions: each affects only existing requirements or tasks of the project,
  * was decided on a real date that is not in the future, and links only to a Teams message.
  */
-export async function decisionProblems(items: KickoffItem[], ctx: { project: Project; repo: MilesRepository; today: string }): Promise<string[]> {
+export async function decisionProblems(
+  items: KickoffItem[],
+  ctx: { project: Project; repo: MilesRepository; today: string; inChannel: boolean },
+): Promise<string[]> {
   const problems: string[] = [];
+  const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const existing = await ctx.repo.getRecords(ctx.project.id, 'decision');
+  const existingTitles = new Map(existing.map((r) => [norm(r.title), r.id]));
   if (items.length === 0) problems.push('There are no decisions to store.');
   if (items.length > MAX_DECISION_ITEMS) problems.push(`There are ${items.length} decisions; the most is ${MAX_DECISION_ITEMS}.`);
   const refs = new Set<string>();
@@ -174,6 +180,12 @@ export async function decisionProblems(items: KickoffItem[], ctx: { project: Pro
     refs.add(item.ref);
     if (item.decidedOn && item.decidedOn > ctx.today) problems.push(`${item.ref}: decidedOn ${item.decidedOn} is in the future.`);
     if (item.sourceUrl && !/^https:\/\/teams\.microsoft\.com\//.test(item.sourceUrl)) problems.push(`${item.ref}: sourceUrl must be the message's webUrl from get_channel_discussion.`);
+    // Outside a channel there is no channel to read: a decision can only come from a discussion pasted into the chat.
+    if (!ctx.inChannel && (item.sourceUrl || !/^pasted by\b/i.test(item.source))) {
+      problems.push(`${item.ref}: outside a channel, decisions can only come from a discussion pasted into this chat (source "Pasted by <person>, <date>", no sourceUrl). Do not draft decisions from records or earlier answers; ask the person to @mention Miles in the channel or paste the discussion.`);
+    }
+    const same = existingTitles.get(norm(item.title)) ?? existing.find((r) => item.sourceUrl && r.detail?.includes(item.sourceUrl))?.id;
+    if (same) problems.push(`${item.ref}: this decision is already recorded as ${same}. Leave it out.`);
     for (const link of item.links) {
       const rec = await ctx.repo.getRecord(link.to);
       if (!rec || rec.projectId !== ctx.project.id || (rec.kind !== 'requirement' && rec.kind !== 'task')) {

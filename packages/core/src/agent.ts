@@ -43,6 +43,7 @@ export async function runAgentTurn(opts: {
   const proposedDraftIds: string[] = [];
   // Text other people wrote that reached the model through a tool: checked for orders aimed at Miles.
   const untrusted: string[] = [opts.userText];
+  let openPoints: string[] | undefined;
   const toolCalls: AgentResult['toolCalls'] = [];
   let input: ModelInput[] = [{ role: 'user', content: opts.userText }];
   let previousResponseId = opts.previousResponseId;
@@ -51,7 +52,8 @@ export async function runAgentTurn(opts: {
     const turn = await opts.model.respond({ instructions: MILES_INSTRUCTIONS, input, tools, previousResponseId });
     previousResponseId = turn.responseId;
     if (turn.calls.length === 0) {
-      return { text: withInjectionNote(untrusted.join('\n'), turn.text), responseId: turn.responseId, proposedChangeIds, proposedDraftIds, toolCalls };
+      const text = withOpenPoints(turn.text, openPoints);
+      return { text: withInjectionNote(untrusted.join('\n'), text), responseId: turn.responseId, proposedChangeIds, proposedDraftIds, toolCalls };
     }
     input = [];
     for (const call of turn.calls) {
@@ -71,6 +73,8 @@ export async function runAgentTurn(opts: {
         }
         if (call.name === 'propose_decisions' && output && typeof output === 'object' && 'draftId' in output) {
           proposedDraftIds.push(String((output as { draftId: unknown }).draftId));
+          const points = (output as { openPoints?: unknown }).openPoints;
+          if (Array.isArray(points)) openPoints = points.map(String);
         }
       } catch (err) {
         output = { error: err instanceof SyntaxError ? 'Arguments were not valid JSON.' : errorMessage(err) };
@@ -107,4 +111,12 @@ export async function explainImpact(model: ModelClient, change: ChangeRequest, r
     tools: [],
   });
   return turn.text;
+}
+
+/** Makes sure a decision-capture answer lists the open points the model stored with the draft. */
+export function withOpenPoints(answer: string, openPoints: string[] | undefined): string {
+  if (!openPoints || /open points?\b/i.test(answer)) return answer;
+  const line = openPoints.length ? `Open points: ${openPoints.join('; ')}` : 'Open points: none.';
+  const note = /\n\nNote: [^\n]*$/.exec(answer);
+  return note ? `${answer.slice(0, note.index).trimEnd()}\n\n${line}${note[0]}` : `${answer.trimEnd()}\n\n${line}`;
 }

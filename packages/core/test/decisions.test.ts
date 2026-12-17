@@ -91,6 +91,27 @@ describe('propose_decisions and approval', () => {
     for (const part of ['"TSK-UNI-99" is not a requirement or task', '"TSK-PHX-04"', '"RSK-UNI-01"', 'in the future', 'sourceUrl']) expect(msg).toContain(part);
   });
 
+  it('refuses decisions that are already recorded, by title or by message link', async () => {
+    const deps = await afterKickoff();
+    const { draftId } = (await runModelTool(deps, inChannel('maya'), 'propose_decisions', decisions)) as { draftId: string };
+    await runCardAction(deps, caller('maya'), 'decide_kickoff', { kickoffId: draftId, decision: 'approve' });
+    const again = structuredClone(decisions);
+    again.decisions[0]!.title = 'Lyon goes first, then Pune'; // reworded, same message link
+    const err = await runModelTool(deps, inChannel('maya'), 'propose_decisions', again).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ToolInputError);
+    expect((err as Error).message).toContain('d1: this decision is already recorded as DEC-UNI-01');
+    expect((err as Error).message).toContain('d2: this decision is already recorded as DEC-UNI-02');
+  });
+
+  it('outside a channel, takes decisions only from a pasted discussion', async () => {
+    const deps = await afterKickoff();
+    const err = await runModelTool(deps, caller('maya'), 'propose_decisions', decisions).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ToolInputError);
+    expect((err as Error).message).toContain('outside a channel, decisions can only come from a discussion pasted into this chat');
+    const pasted = { projectId: 'UNI', decisions: [{ ref: 'd1', title: 'Install Lyon before Pune', decidedOn: '2026-12-14', source: 'Pasted by Maya Chen, 2026-12-16', affects: ['TSK-UNI-02'] }] };
+    expect(await runModelTool(deps, caller('maya'), 'propose_decisions', pasted)).toMatchObject({ decisions: 1 });
+  });
+
   it('on approval creates linked decision records and adds them to the tasks\' Planner notes', async () => {
     const deps = await afterKickoff();
     const { draftId } = (await runModelTool(deps, inChannel('maya'), 'propose_decisions', decisions)) as { draftId: string };
@@ -124,7 +145,8 @@ describe('propose_decisions and approval', () => {
     const a = (await runModelTool(deps, inChannel('maya'), 'propose_decisions', decisions)) as { draftId: string };
     const done = (await runCardAction(deps, caller('maya'), 'decide_kickoff', { kickoffId: a.draftId, decision: 'approve', selectedRefs: ['d2'] })) as KickoffDraft;
     expect(done.result?.ids).toEqual({ d2: 'DEC-UNI-01' });
-    const b = (await runModelTool(deps, inChannel('maya'), 'propose_decisions', decisions)) as { draftId: string };
+    const onlyD1 = { ...decisions, decisions: [decisions.decisions[0]!] };
+    const b = (await runModelTool(deps, inChannel('maya'), 'propose_decisions', onlyD1)) as { draftId: string };
     await runCardAction(deps, caller('maya'), 'decide_kickoff', { kickoffId: b.draftId, decision: 'reject' });
     expect(await deps.repo.getRecords('UNI', 'decision')).toHaveLength(1);
     await expect(runCardAction(deps, caller('arjun'), 'decide_kickoff', { kickoffId: b.draftId, decision: 'approve' })).rejects.toBeInstanceOf(AccessDeniedError);
